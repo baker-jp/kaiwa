@@ -85,7 +85,7 @@ function local(gb) {
     voiceEngine: engine || null,
     speechModel: has('models/kanaria/encoder.onnx'),
     englishModel: has('models/english/encoder.int8.onnx'),
-    character: has('avatars/haru/Haru.model3.json') && has('public/lib/live2dcubismcore.min.js'),
+    character: has('avatars/mao/Mao.model3.json') && has('public/lib/live2dcubismcore.min.js'),
     pageBuilt: has('public/app.js'),
     pcControl: process.platform === 'win32' && has('src/hands.exe'),
     chosen: Object.fromEntries(

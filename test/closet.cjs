@@ -114,15 +114,15 @@ const hat = png(160, 90, (x, y) => (Math.hypot(x - 80, (y - 88) * 1.1) < 78 ? [2
   is('gone', !c.things().some((t) => t.id === n) && !c.s.fit[girl][n]);
 }
 /* ---- on the page ---- */
-const HARU = path.join(__dirname, '../avatars/haru');
+const GIRL = path.join(__dirname, '../avatars/mao');
 (async () => {
-  if (!B || !fs.existsSync(HARU)) return console.log('skip the page part: no browser or no character');
+  if (!B || !fs.existsSync(GIRL)) return console.log('skip the page part: no browser or no character');
   const P = 47700,
     D = path.join(T, 'd'),
     out = process.argv[2],
     AV = path.join(T, 'av');
   fs.mkdirSync(D);
-  fs.cpSync(HARU, path.join(AV, 'haru'), { recursive: true, filter: (f) => !/outfits/.test(f) });
+  fs.cpSync(GIRL, path.join(AV, 'mao'), { recursive: true, filter: (f) => !/outfits/.test(f) });
   const env = {
     ...process.env,
     KAIWA_PORT: P,

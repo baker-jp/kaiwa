@@ -259,7 +259,7 @@ The idea came from [Riko](https://github.com/rayenfeng/riko_project) by rayenfen
 
 The code is under the [MIT licence](LICENSE). These parts are not in the repository and are downloaded by `npm run setup`:
 
-- **Haru** and **Live2D Cubism Core**, © Live2D Inc., under the [Free Material License](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html), the [sample data terms](https://www.live2d.com/eula/live2d-sample-model-terms_en.html) and the [Proprietary Software License](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html). Businesses may need their own licence.
+- **Mao (虹色まお)** and **Live2D Cubism Core**, © Live2D Inc., under the [Free Material License](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html), the [sample data terms](https://www.live2d.com/eula/live2d-sample-model-terms_en.html) and the [Proprietary Software License](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html). Businesses may need their own licence.
 - **Kanaria** by Parakeet Inc., Apache 2.0. **Parakeet TDT-CTC 110M** by NVIDIA, CC BY 4.0. **Silero VAD**, MIT.
 
 This content uses sample data owned and copyrighted by Live2D Inc. The sample data are utilized in accordance with terms and conditions set by Live2D Inc. This content itself is created at the author's sole discretion.

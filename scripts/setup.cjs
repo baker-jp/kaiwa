@@ -12,7 +12,7 @@ const { ROOT, ask, has } = require('./common.cjs');
 const args = new Set(process.argv.slice(2)),
   SHERPA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models';
 const SPEECH = 'https://huggingface.co/Parakeet-Inc/kanaria/resolve/main/onnx/v1_0',
-  GIRL = 'https://raw.githubusercontent.com/Live2D/CubismWebSamples/5-r.6/Samples/Resources/Haru';
+  GIRL = 'https://raw.githubusercontent.com/Live2D/CubismWebSamples/5-r.6/Samples/Resources/Mao';
 
 async function wanted(part, question) {
   if (args.has('--no-' + part)) return false;
@@ -35,8 +35,8 @@ async function download(url, file) {
 
 async function character() {
   await download('https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js', 'public/lib/live2dcubismcore.min.js');
-  await download(`${GIRL}/Haru.model3.json`, 'avatars/haru/Haru.model3.json');
-  const model = JSON.parse(fs.readFileSync(path.join(ROOT, 'avatars/haru/Haru.model3.json'), 'utf8')).FileReferences;
+  await download(`${GIRL}/Mao.model3.json`, 'avatars/mao/Mao.model3.json');
+  const model = JSON.parse(fs.readFileSync(path.join(ROOT, 'avatars/mao/Mao.model3.json'), 'utf8')).FileReferences;
   const sounds = Object.values(model.Motions || {})
     .flat()
     .map((m) => m.Sound)
@@ -46,9 +46,9 @@ async function character() {
     if (typeof v === 'string' && /\.\w+$/.test(v) && !sounds.includes(v)) files.add(v);
     return v;
   });
-  // How the page shows her: a little closer than the whole figure.
-  fs.writeFileSync(path.join(ROOT, 'avatars/haru/kaiwa.json'), JSON.stringify({ view: { z: 1.15 } }, null, 2) + '\n');
-  await Promise.all([...files].map((f) => download(`${GIRL}/${f}`, `avatars/haru/${f}`)));
+  // How the page shows her: closer than the whole figure, without her floating magic lights.
+  fs.writeFileSync(path.join(ROOT, 'avatars/mao/kaiwa.json'), JSON.stringify({ view: { z: 1.05 }, fixed: { ParamSphereOn: 0 } }, null, 2) + '\n');
+  await Promise.all([...files].map((f) => download(`${GIRL}/${f}`, `avatars/mao/${f}`)));
 }
 
 function helpers() {
@@ -110,7 +110,7 @@ function helpers() {
   }
 
   console.log(
-    '\nSample character "Haru" and the Live2D Cubism Core, from Live2D Inc. They have their own terms, which you accept by downloading them:',
+    '\nSample character "Mao" and the Live2D Cubism Core, from Live2D Inc. They have their own terms, which you accept by downloading them:',
   );
   console.log(
     '  https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html\n  https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html',
