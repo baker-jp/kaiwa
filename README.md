@@ -226,6 +226,10 @@ Ideas for later. None of these work yet.
 
 `npm test` runs everything that needs no key. `src/` is the server, `web/` the page and `public/` what the browser loads. After a change in `web/`, run `npm run build`. The scripts in `test/ai/` have a real conversation with Claude Code and use some of your plan.
 
+## Inspiration
+
+The idea came from [Riko](https://github.com/rayenfeng/riko_project) by rayenfeng, a voice companion in English. Go check it out.
+
 ## Licences
 
 The code is under the [MIT licence](LICENSE). These parts are not in the repository and are downloaded by `npm run setup`:
