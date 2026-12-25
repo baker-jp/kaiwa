@@ -1,0 +1,144 @@
+'use strict';
+// Running Anki by voice. Only whole, short phrases count, and only while a card is open; everything else is ordinary talk.
+// sure: always means the card. soft: also an ordinary answer to her, so it does not count right after she has spoken.
+// What the ears tend to make of these words. Only used while a card is open, and only for the whole phrase.
+const MIS = {
+  まずい: 'むずい',
+  まずかった: 'むずかった',
+  ふっと: 'グッド',
+  フット: 'グッド',
+  プット: 'グッド',
+  ぐっと: 'グッド',
+  イジー: '簡単',
+  いじ: '簡単',
+  世界: '正解',
+  余裕は: '余裕',
+  undue: 'undo',
+  replaying: 'replay',
+  個体: '答え',
+  個体見せて: '答え見せて',
+  固体見せて: '答え見せて',
+  againagain: 'again',
+};
+const norm = (t) => {
+  const s = raw(t);
+  return (
+    MIS[s] ||
+    s
+      .replace(/^(?:暗記|パンキ|あんき|anchi|ankey)(?=(?:を)?(?:始め|初め|はじめ|やろ|終わ|同期|の続き))/, 'アンキ')
+      .replace(/初め(?=て|よう)/, '始め')
+      .replace(/^start(?:an\w+|onkey|donkey)$/, 'startanki')
+  );
+};
+const raw = (t) =>
+  String(t || '')
+    .toLowerCase()
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[。、．，,.!！?？~〜\s'’…]+/g, '')
+    .replace(/[ー]+$/, '')
+    .replace(/([ァ-ヶぁ-ん])ー{2,}/g, '$1ー');
+const HEAD =
+  /^(?:えっと|えーと|えー|んー|うーん|あー|あ|うわ|えっ|いや|じゃあ|じゃ|はい|うん|よし|これは|これ|今のは|今の|そのカードは|このカードは|oh|ah|um|uh|well|okay|ok|thatonewas|thatwas|thisonewas|thisone|thatone|itwas|its|press|hit|mark(?:it|that)?(?:as)?|say)/;
+const TAIL =
+  /(?:を|に|で|って)?(?:押して|おして|して|しといて|しておいて|にして|お願い|つけて|で|だった|だったな|だったわ|だったね|だな|だね|だわ|です|かな|かも|ね|よ|な|わ|onthatone|onthat|onthisone|onthis|forthatone|forthat|onit|please|thatone|this|it)$/;
+const G = [
+  // grade, sure words, soft words
+  [
+    1,
+    /^(?:もう一回|もう1回|もういっかい|もう一度|もういちど|アゲイン|あげいん|again|だめ|ダメ|駄目|ばつ|バツ|×|ぺけ|不正解|間違い|間違えた|まちがえた|間違った|外れ|はずれ|外した|忘れた|忘れてた|わすれた|忘れちゃった|覚えてない|覚えてなかった|おぼえてない|出てこなかった|出てこない|知らなかった|わからなかった|分からなかった|wrong|missed|forgot|iforgot|imissed|fail|failed|didntknow|ididntknow|didntknowthat|ididntknowthat|nope|アゲン)$/,
+    /^(?:いいえ|いや|ううん|ノー|no|無理|むり|わからない|分からない|わかんない|分かんない|知らない|dunno|idontknow)$/,
+  ],
+  [
+    2,
+    /^(?:難しい|むずかしい|難しかった|むずかしかった|むずい|むずかった|難い|ムズい|ムズかった|ハード|はーど|hard|difficult|tricky|きつい|きつかった|ぎりぎり|ギリギリ|ギリ|ぎり|かろうじて|危なかった|あぶなかった|惜しい|時間かかった|barely|barelygotit|barelygot|prettyhard|kindahard|kindofhard|reallyhard)$/,
+    /^(?:微妙|びみょう|微妙だった|うーん微妙)$/,
+  ],
+  [
+    3,
+    /^(?:グッド|グット|ぐっど|good|正解|せいかい|まる|マル|丸|○|覚えてた|おぼえてた|覚えてる|おぼえてる|わかった|分かった|分かってた|わかってた|知ってた|しってた|できた|出来た|合ってた|あってた|当たり|当たった|オッケー|オーケー|オッケ|iknewit|iknewthat|knewit|knewthat|gotit|igotit|correct|right|普通|ふつう)$/,
+    /^(?:はい|うん|うんうん|イエス|イェス|いえす|yes|yeah|yep|yup|ok|okay|いいよ|いいね|大丈夫|次|つぎ|次へ|つぎへ|次のカード|次いこう|next|nextone|nextcard)$/,
+  ],
+  [
+    4,
+    /^(?:簡単|かんたん|簡単だった|簡単すぎ|簡単すぎた|余裕|よゆう|余裕だった|楽勝|らくしょう|イージー?|いーじー?|easy|tooeasy|supereasy|soeasy|prettyeasy)$/,
+    null,
+  ],
+];
+const OTHER = [
+  [
+    'flip',
+    /^(?:答え|こたえ|答え見せて|答えを見せて|答えは|答えは何|見せて|みせて|めくって|めくる|裏|裏返して|裏見せて|ひっくり返して|開けて|オープン|showanswer|showme|showmetheanswer|showtheanswer|showit|show|flip|flipit|answer|reveal)$/,
+  ],
+  [
+    'undo',
+    /^(?:戻して|もどして|戻る|ひとつ戻して|一つ戻して|一個戻して|一枚戻して|前のカードに戻して|前のカード|今のなし|今のはなし|いまのなし|取り消して|取り消し|とりけし|間違えて押した|押し間違えた|やり直し|アンドゥ|アンドゥー|undo|undothat|undoit|goback|takethatback|back)$/,
+  ],
+  [
+    'audio',
+    /^(?:もう一回聞かせて|もう一度聞かせて|聞かせて|もう一回再生|もう一度再生|再生して|音声|音|音声流して|音声再生して|発音聞かせて|発音|リプレイ|replay|playitagain|playthat(?:again)?|playagain|playaudio|playtheaudio|audio|sayitagain|onemoretime)$/,
+  ],
+  [
+    'skip',
+    /^(?:(?:この|今の)?カード(?:を)?(?:保留|停止|止めて|外して|休ませて)(?:に)?|保留(?:に)?|サスペンド|suspend|suspendthis|suspendit|suspendthiscard|suspendthecard)$/,
+  ],
+  [
+    'stop',
+    /^(?:アンキ(?:を)?(?:終わり|終わって|おわり|やめて|やめる|終了|閉じて|ストップ)|アンキ(?:は)?(?:もう)?(?:終わり|おしまい)|復習(?:は)?(?:終わり|おしまい|終了)|stopanki|finishanki|imdonewithanki|donewithanki)$/,
+  ],
+];
+const START =
+    /^(?:アンキ|anki)(?:を|の続き|の続きを|の復習|の復習を)?(?:始めて|はじめて|始めよう|はじめよう|始める|やろう|やる|しよう|スタート|再開|続けて|つづけて|start|開始)$|^(?:start|begin|resume|letsdo|doing)(?:my)?anki$/,
+  SYNC = /^(?:アンキ|anki)(?:を)?(?:同期|シンク|sync)$|^syncanki$/;
+function all(t) {
+  // the phrase as it is, then without えっと in front and して behind
+  const out = [norm(t)];
+  let s = out[0];
+  for (let i = 0; i < 3; i++) {
+    const h = s.replace(HEAD, '');
+    if (h && h !== s) out.push((s = h));
+    else break;
+  }
+  for (const x of [...out]) {
+    let y = x;
+    for (let i = 0; i < 3; i++) {
+      const z = y.replace(TAIL, '');
+      if (!z || z === y) break;
+      out.push((y = z));
+    }
+  }
+  return [...new Set(out)];
+}
+function command(t, open = true) {
+  if (!t || t.length > 46) return null;
+  const l = all(t);
+  for (const s of l) {
+    if (START.test(s)) return { do: 'start', sure: true };
+    if (SYNC.test(s)) return { do: 'sync', sure: true };
+  }
+  if (!open) return null;
+  if (
+    /[?？]\s*$/.test(t) &&
+    !/答え|answer/i.test(t) &&
+    !/^(?:簡単|正解|難しい|むずい|余裕|グッド|もう一回|だめ|good|gotit|hard|easy|again)$/.test(l[0])
+  )
+    return null; // a question is for her; one bare word is just the user's voice going up
+  for (const s of l) {
+    for (const [k, re] of OTHER) if (re.test(s)) return { do: k, sure: true };
+    for (const [g, re] of G) if (re.test(s)) return { do: 'grade', ease: g, sure: true };
+  }
+  for (const s of l) for (const [g, , re] of G) if (re?.test(s)) return { do: 'grade', ease: g, sure: false, next: /次|つぎ|next/.test(s) };
+  return null;
+}
+// Thinking aloud over a card. She hears it and leaves the user alone.
+const MUTTER =
+  /^(?:(?:何|なん)(?:だっけ|だったっけ|だったかな|だろう|だろ)(?:これ|な|ね)?|これ(?:何|なん)(?:だっけ|だろう|だったっけ)|(?:えっと|えーと|うーん|んー|あー|えー|ええと|まって|待って|ちょっと待って|ちょっとまって|あれ|くそ|くっそ|やばい|なるほど|そっか|そうか|そうだ|そうそう|よし|よっしゃ|やった|ほら|まじか|マジか|うわ|おお?|はあ|ふう|hmm+|wait|waitwait|whatwasit|whatisit|whatwasthisone|whatsthisone|letmethink|ohyeah|ohright|nice|damn|shit|comeon|ohno|oh|ah|um|uh)+)$/;
+const mutter = (t) => MUTTER.test(norm(t)) || (norm(t).length < 14 && MUTTER.test(all(t).at(-1)) && /だっけ|だろ/.test(t));
+// The Japanese ears turn a short "hard" into はい. So a short word that is not clearly Japanese for the card is heard once more in English.
+async function listen(t, u, english, rate = 16000) {
+  const w = command(t);
+  if (w?.sure || u.length > rate * 2.2) return t;
+  const e = await english(u).catch(() => null),
+    x = e && command(e.text);
+  return x?.sure && e.sure > (t ? -0.5 : -0.3) ? e.text : t;
+}
+module.exports = { command, mutter, norm, listen };

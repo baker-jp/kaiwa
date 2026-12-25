@@ -1,0 +1,16 @@
+node_modules/
+# Yours: keys, memories, settings
+data/
+.env
+# Downloaded or added by you
+models/
+avatars/
+scenes/
+wardrobe/
+public/lib/
+cache/
+# Built by "npm run setup"
+public/app.js
+src/hands.exe
+src/reach.exe
+*.part

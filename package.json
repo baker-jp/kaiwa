@@ -1,0 +1,38 @@
+{
+  "name": "kaiwa",
+  "version": "1.0.0",
+  "description": "A hands-free Japanese conversation partner that runs on your own computer.",
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.cjs",
+    "check": "node scripts/check.cjs",
+    "connect": "node scripts/connect.cjs",
+    "start": "node src/server.cjs --open",
+    "build": "esbuild web/app.js --bundle --format=iife --minify --outfile=public/app.js",
+    "cheats": "node scripts/cheats.cjs",
+    "test": "node test/run.cjs",
+    "format": "prettier --write src web scripts test public/index.html"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@pixi/sound": "^6.2.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "pixi.js": "^8.24.0",
+    "sherpa-onnx-node": "^2.0.4",
+    "untitled-pixi-live2d-engine": "^1.5.3",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  },
+  "prettier": {
+    "printWidth": 150,
+    "singleQuote": true
+  }
+}
