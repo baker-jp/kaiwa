@@ -218,7 +218,7 @@ Ideas for later. None of these work yet.
 - [ ] **Mobile app.**
 - [ ] **More sites and apps:** the same kind of control she has over YouTube and Spotify, in many more places.
 - [ ] **Social media:** go through X with you, explain posts, slang and memes, and talk about them.
-- [ ] **Browser extension (optional):** read the page directly instead of through Windows. She would know exactly what is on it, on any site and in any language, and miss fewer clicks.
+- [ ] **Maybe a Chrome extension:** read the page directly instead of through Windows. She would know exactly what is on it, on any site and in any language, and miss fewer clicks.
 - [ ] **Anki add-on (optional):** tell her the moment a card appears, flips or gets a grade, so she reacts sooner and knows more about your reviews than AnkiConnect shows.
 - [ ] **Cooking:** find a recipe, open it, and go through it with you step by step.
 
