@@ -10,7 +10,7 @@ Press one button and talk, hands-free. She answers out loud, remembers what you 
 
 [**Set it up**](#set-it-up) · [**What you can say**](CHEATSHEET.md) · [**Make it yours**](#make-it-yours) · [**To-do**](#to-do)
 
-![Talking with the sample character in front of an evening city](docs/images/talk.jpg)
+![Talking with the sample character in front of an evening city](docs/images/mao-talk.jpg)
 
 </div>
 
@@ -36,7 +36,7 @@ You choose the AI: Claude, ChatGPT models, Gemini, anything on OpenRouter, or a 
 
 | Her character card | The technical settings |
 | --- | --- |
-| ![The character card in the settings](docs/images/personality.jpg) | ![Settings: connect an AI, speech recognition and a voice](docs/images/settings.jpg) |
+| ![The character card in the settings](docs/images/mao-personality.jpg) | ![Settings: connect an AI, speech recognition and a voice](docs/images/mao-settings.jpg) |
 
 ### Bring your own character
 
