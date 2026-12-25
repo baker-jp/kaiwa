@@ -255,6 +255,8 @@ Ideas for later. None of these work yet.
 
 The idea came from [Riko](https://github.com/rayenfeng/riko_project) by rayenfeng, a voice companion in English. Go check it out.
 
+[Project AIRI](https://github.com/moeru-ai/airi) is an inspiration too, especially for the ideas on the to-do list. Really cool project.
+
 ## Licences
 
 The code is under the [MIT licence](LICENSE). These parts are not in the repository and are downloaded by `npm run setup`:
