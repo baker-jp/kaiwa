@@ -214,14 +214,38 @@ Everything you add stays on your computer, in folders that git ignores: `wardrob
 
 Ideas for later. None of these work yet.
 
-- [ ] **Immersion logs:** she keeps track of what you watched, read and listened to, and writes the log for you.
-- [ ] **Mobile app.**
+**Easier to get**
+
+- [ ] **One-click installer:** no terminal, no Node.js to install first.
+- [ ] **Phone version.**
+- [ ] **Full Mac and Linux support.**
+
+**Smarter**
+
+- [ ] **Bigger jobs on the PC:** she works through a task in several steps and asks for your OK in the chat before anything risky.
 - [ ] **More sites and apps:** the same kind of control she has over YouTube and Spotify, in many more places.
-- [ ] **Social media:** go through X with you, explain posts, slang and memes, and talk about them.
+- [ ] **Plugins,** so anyone can add something she can do.
 - [ ] **Maybe a Chrome extension:** read the page directly instead of through Windows. She would know exactly what is on it, on any site and in any language, and miss fewer clicks.
 - [ ] **Anki add-on (optional):** tell her the moment a card appears, flips or gets a grade, so she reacts sooner and knows more about your reviews than AnkiConnect shows.
-- [ ] **Minecraft support:** she joins your world and plays with you while you talk.
+- [ ] **Bring your memories** over from other AI apps.
+
+**For learning**
+
+- [ ] **Immersion logs:** she keeps track of what you watched, read and listened to, and writes the log for you.
+- [ ] **Social media:** go through X with you, explain posts, slang and memes, and talk about them.
 - [ ] **Cooking:** find a recipe, open it, and go through it with you step by step.
+
+**Games**
+
+- [ ] **Minecraft support:** she joins your world and plays with you, all in Japanese.
+- [ ] **Chess** and other games.
+
+**Looks and sound**
+
+- [ ] **3D characters (VRM).**
+- [ ] **Desktop pet:** she sits on your desktop with nothing behind her.
+- [ ] **No headphones needed:** she can tell her own voice from yours.
+- [ ] **More voices** to choose from.
 
 ## For developers
 
