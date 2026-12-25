@@ -10,6 +10,8 @@ Press one button and talk, hands-free. She answers out loud, remembers what you 
 
 [**Set it up**](#set-it-up) · [**What you can say**](CHEATSHEET.md) · [**Make it yours**](#make-it-yours) · [**To-do**](#to-do)
 
+> **This is an early alpha.** It works, but it has only been used on one PC so far. Expect bugs and changes. If something breaks, please open an issue.
+
 ![Talking with the sample character in front of an evening city](docs/images/mao-talk.jpg)
 
 </div>
