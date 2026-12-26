@@ -1054,8 +1054,9 @@ function services(f) {
       pick = el('select', {
         onchange: (e) => {
           const id = e.target.value;
+          if (g !== 'brain') return put({ id });
           // Choosing the plan shows its sign-in. The AI in use stays until the plan is allowed.
-          if (g === 'brain') services.offer = id === 'chatgpt' && !x.plan.enabled;
+          services.offer = id === 'chatgpt' && !x.plan.enabled;
           if (services.offer || id === x.id) settings();
           else put({ id });
         },

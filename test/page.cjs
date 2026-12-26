@@ -197,12 +197,17 @@ process.on('exit', () => {
     list().dispatchEvent(new Event('change'));
     await w(300);
     const form=q('.plan form'),shown=form?.offsetWidth>0&&form.method+' '+new URL(form.action).pathname+' '+form.textContent;
+    const voice=q('#set select:has(option[value=browser])');
+    voice.value='browser';
+    voice.dispatchEvent(new Event('change'));
+    await w(500);
     list().value=before;
     list().dispatchEvent(new Event('change'));
     return [shown,!q('.plan')].join(' | ');
-  })()`);
-  console.log('ChatGPT plan:', plan);
-  if (plan !== 'post /auth/start Continue with ChatGPT | true' || fs.existsSync(DATA + '/services.json')) process.exit(1);
+  })()`),
+    picked = fs.existsSync(DATA + '/services.json') ? JSON.parse(fs.readFileSync(DATA + '/services.json', 'utf8')) : {};
+  console.log('ChatGPT plan:', plan, '| voice', picked.voice?.id, '| AI', picked.brain?.id);
+  if (plan !== 'post /auth/start Continue with ChatGPT | true' || picked.voice?.id !== 'browser' || picked.brain) process.exit(1);
   console.log('errors:', errs.length ? errs : 'none');
   process.exit(0);
 })();
