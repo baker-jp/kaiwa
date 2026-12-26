@@ -24,7 +24,8 @@ let fields = [],
   phase = 'idle';
 const her = new Avatar($('#stage'));
 window.kaiwa = { her, times: [] };
-let models = [];
+let models = [],
+  brainSection;
 const send = (o) => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 let tt;
 const toast = (s) => {
@@ -714,6 +715,20 @@ function draw() {
   $('#bShow').title = seen ? '画面を見せるのをやめる' : '画面を見せる';
 }
 const WHY = {
+  signin: '設定で ChatGPT にサインインして、プランの利用を許可してください。(Sign in to ChatGPT in the settings and allow plan usage)',
+  permission: 'サインインしましたが、プランの利用がまだ許可されていません。(Signed in, but plan usage is not allowed yet)',
+  catalog: 'ChatGPT のモデルを読み込めません。設定で更新してください。(Could not load the ChatGPT models. Refresh them in the settings)',
+  planLimit: 'ChatGPT プランの上限に達しました。(ChatGPT plan limit reached. See Manage usage in the settings)',
+  ineligible: 'このアカウントでは ChatGPT プランを使えません。(This account or workspace cannot share its ChatGPT plan)',
+  unavailable: 'ChatGPT につながりません。あとでもう一度試してください。(ChatGPT did not answer. Try again later)',
+  refresh: 'ChatGPT のサインインを更新できません。あとでもう一度試してください。(Could not renew the ChatGPT sign-in. Try again later)',
+  storage:
+    '保存した ChatGPT のサインインを開けません。(Could not open the saved ChatGPT sign-in. It only opens for the computer account that saved it)',
+  connected: 'ChatGPT プランにつながりました。(ChatGPT plan connected)',
+  signedOut: 'ChatGPT からサインアウトしました。(Signed out of ChatGPT)',
+  localOnly:
+    'このパソコンではサインアウトしました。ChatGPT の設定でも Kaiwa を外してください。(Signed out on this computer. Also disconnect Kaiwa in the ChatGPT settings)',
+  loaded: 'ChatGPT のモデルを更新しました。(ChatGPT models refreshed)',
   limit: 'AI の使える量を使い切りました。少し待ってください。(AI usage limit reached)',
   auth: 'API キーかサインインを確かめてください。(Check your API key or sign-in)',
   key: '設定で API キーを入れてください。(Add an API key in the settings)',
@@ -740,9 +755,14 @@ function got(m) {
   } else if (m.t === 'status') {
     const first = !st.services,
       moved = st.services && JSON.stringify(st.services) !== JSON.stringify(m.services);
+    if (first || st.services.brain.id !== m.services.brain.id) {
+      const brain = m.services.brain;
+      brainSection = first && brain.id === 'openai' && !brain.hasKey ? 'subscription' : sectionFor(brain.id);
+    }
     st = m;
     draw();
     if (first && !st.brain) {
+      settings.tab = 'app';
       $('#set').hidden = false;
       settings();
     } else if (moved && !$('#set').hidden) {
@@ -833,7 +853,10 @@ function got(m) {
   } else if (m.t === 'tv') $('#tv').textContent = m.text;
   else if (m.t === 'duck') gain?.gain.setTargetAtTime(m.on ? 0.25 : 1, ac.currentTime, 0.03);
   else if (m.t === 'time') window.kaiwa.times.push(m);
-  else if (m.t === 'error') toast(WHY[m.why] || WHY.fail);
+  else if (m.t === 'plan') {
+    if (m.welcome) welcomePlan();
+    else toast(WHY[m.note] || WHY.unavailable);
+  } else if (m.t === 'error') toast(WHY[m.why] || WHY.fail);
 }
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
@@ -943,6 +966,123 @@ function places(put) {
   });
   return box;
 }
+const managePlan = () =>
+  el('a', {
+    href: 'https://chatgpt.com/settings/usage',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    textContent: '利用状況 / Manage usage',
+    className: 'plan-link',
+  });
+function welcomePlan() {
+  const modal = el(
+    'dialog',
+    { className: 'plan-welcome', onclose: () => modal.remove() },
+    el('h3', { textContent: 'ChatGPT プランを使っています / You’re using your ChatGPT plan' }),
+    el('p', {
+      textContent:
+        '会話、添削、翻訳、記憶にプランの利用枠を使います。 / Conversations, corrections, translations and memory use your plan allowance or credits. You can set limits in the ChatGPT settings.',
+    }),
+    managePlan(),
+    el('button', { textContent: 'OK', onclick: () => modal.close() }),
+  );
+  body.append(modal);
+  modal.showModal();
+}
+function loginForm() {
+  return el(
+    'form',
+    { method: 'post', action: '/auth/start', target: '_blank', rel: 'noopener' },
+    el('button', { type: 'submit', className: 'plan-login', textContent: 'Continue with ChatGPT' }),
+  );
+}
+function planControls(plan, f) {
+  const sendAction = (action, options = {}) => send({ t: 'plan', action, account: plan.active, ...options });
+  const box = el('div', { className: 'f plan' });
+  if (plan.error) return [el('small', { textContent: WHY.storage })];
+  const account = plan.accounts.find((a) => a.id === plan.active);
+  if (plan.signedIn) box.append(el('b', { textContent: account.label }));
+  if (plan.enabled) {
+    box.append(el('strong', { textContent: 'ChatGPT プランを使用中 / Using your ChatGPT plan' }), managePlan());
+    if (plan.blocked || !plan.models.length) box.append(el('small', { role: 'alert', textContent: WHY[plan.blocked || 'catalog'] }));
+    for (const [key, name] of [
+      ['model', '会話 / Conversation'],
+      ['small', '添削と記憶 / Corrections and memory'],
+    ]) {
+      if (!plan.models.length) break;
+      const picker = el('select', { onchange: (e) => sendAction('choose', { key, slug: e.target.value }) });
+      for (const m of plan.models) picker.append(el('option', { value: m.slug, textContent: m.name, selected: m.slug === plan[key] }));
+      box.append(f(name, picker));
+    }
+    box.append(
+      el('button', {
+        type: 'button',
+        textContent: plan.blocked ? 'もう一度試す / Retry' : 'モデルを更新 / Refresh models',
+        onclick: () => sendAction('reload'),
+      }),
+    );
+  } else {
+    box.append(
+      el('small', {
+        textContent: plan.signedIn
+          ? WHY.permission
+          : 'ブラウザーでプランの利用を許可します。API キーはいりません。 / Approve plan usage in your browser. No API key needed.',
+      }),
+    );
+  }
+  const login = loginForm();
+  if (plan.accounts.length) {
+    const picker = el(
+      'select',
+      { ariaLabel: 'ChatGPT account' },
+      ...plan.accounts.map((a) => el('option', { textContent: a.label, value: a.id, selected: a.id === plan.active })),
+      el('option', { textContent: '別のアカウント / Another account', value: '' }),
+    );
+    login.onsubmit = () => {
+      login.action = '/auth/start' + (picker.value ? '?account=' + encodeURIComponent(picker.value) : '');
+    };
+    login.prepend(picker);
+  }
+  if (plan.enabled) box.append(el('details', {}, el('summary', { textContent: 'アカウントを変える / Switch account or sign in again' }), login));
+  else box.append(login);
+  if (plan.signedIn) box.append(el('button', { type: 'button', textContent: 'サインアウト / Sign out', onclick: () => sendAction('signout') }));
+  return [box];
+}
+// Browsing another connection method must never change the provider or its billing.
+const brainSections = [
+  ['subscription', 'Subscription', 'サブスク'],
+  ['api', 'API key', 'API キー'],
+  ['server', 'Server', 'サーバー'],
+];
+function sectionFor(id) {
+  if (id === 'chatgpt' || id === 'claude') return 'subscription';
+  if (id === 'ollama' || id === 'custom') return 'server';
+  return 'api';
+}
+function connectionMethods() {
+  return el(
+    'div',
+    { className: 'seg connection-methods', role: 'group', ariaLabel: 'AI connection method' },
+    ...brainSections.map(([id, en, ja]) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          value: id,
+          ariaPressed: String(brainSection === id),
+          className: brainSection === id ? 'on' : '',
+          onclick: () => {
+            brainSection = id;
+            settings();
+            $('.connection-methods .on')?.focus({ preventScroll: true });
+          },
+        },
+        en,
+        el('span', { textContent: ja }),
+      ),
+    ),
+  );
+}
 // Which AI, speech recognition and voice are used. In both languages, because this is the first thing a new user sees.
 function services(f) {
   const s = st.services;
@@ -962,8 +1102,32 @@ function services(f) {
           }),
         ),
       pick = el('select', { onchange: (e) => put({ id: e.target.value }) });
-    for (const [id, name] of x.list) pick.append(el('option', { value: id, textContent: name, selected: id === x.id }));
+    const brain = g === 'brain';
+    const offerPlan = brain && brainSection === 'subscription' && x.id === 'openai' && !x.hasKey;
+    const selected = offerPlan ? 'chatgpt' : x.id;
+    const available = brain ? x.list.filter(([id]) => sectionFor(id) === brainSection) : x.list;
+    const active = available.some(([id]) => id === selected);
+    if (!active) pick.append(el('option', { value: '', disabled: true, selected: true, textContent: '接続先を選択 / Choose a provider' }));
+    for (const [id, name] of available) pick.append(el('option', { value: id, textContent: name, selected: id === selected }));
     const out = [f(title, pick, note)];
+    if (!active) {
+      if (st.brain) out.push(el('small', { textContent: '使用中 / Currently using ' + x.name }));
+      return out;
+    }
+    if (x.id === 'chatgpt') return [...out, ...planControls(x.plan, f)];
+    if (offerPlan)
+      return [
+        ...out,
+        el(
+          'div',
+          { className: 'f plan' },
+          el('b', { textContent: 'ChatGPT プラン / Use your ChatGPT plan' }),
+          el('small', {
+            textContent: 'ブラウザーでプランの利用を許可します。API キーはいりません。 / Approve plan usage in your browser. No API key needed.',
+          }),
+          loginForm(),
+        ),
+      ];
     if (x.ownUrl) out.push(box('url', 'アドレス / Address', { placeholder: 'http://127.0.0.1:1234/v1' }));
     if (!x.fixed && (!x.keyless || x.id === 'custom'))
       out.push(box('key', 'API キー / API key', { placeholder: x.hasKey ? '保存してあります / Saved' : 'ここに貼る / Paste it here' }));
@@ -990,11 +1154,21 @@ function services(f) {
   });
   return [
     el('h3', { textContent: 'つなぐもの / Connections' }),
-    ...row(
-      'brain',
-      'AI',
-      '話したこと、覚えていること、見せた画面は、ここに送られます。 / What you say, what is remembered and what you show is sent here.',
+    el(
+      'section',
+      { className: 'brain-connection', ariaLabel: 'AI' },
+      connectionMethods(),
+      ...row(
+        'brain',
+        { subscription: 'サブスク / Subscription login', api: 'API プロバイダー / API provider', server: '接続先 / Server' }[brainSection],
+        brainSection === 'api' ? 'API 利用料は別途かかります。 / The provider bills API usage separately.' : '',
+      ),
     ),
+    el('small', {
+      className: 'connection-notice',
+      textContent:
+        '会話、関連する記憶、共有した画面は選んだ AI に送られます。 / The selected AI receives your words, relevant memories and any screen you share.',
+    }),
     ...row(
       'ears',
       '音声認識 / Speech recognition',
@@ -1517,6 +1691,7 @@ function settings() {
                 : '',
               el('small', { id: 'lim', textContent: limits() }),
               el('small', { id: 'spent', textContent: spent() }),
+              st.services?.brain.plan?.enabled ? managePlan() : '',
             ),
           ),
           group(

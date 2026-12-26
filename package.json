@@ -22,8 +22,11 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@pixi/sound": "^6.2.0",
     "esbuild": "^0.28.2",
+    "eventsource-parser": "^3.1.1",
     "fflate": "^0.8.4",
+    "jose": "^6.3.1",
     "pixi.js": "^8.24.0",
+    "proper-lockfile": "^4.1.2",
     "sherpa-onnx-node": "^2.0.4",
     "untitled-pixi-live2d-engine": "^1.5.3",
     "ws": "^8.23.4"

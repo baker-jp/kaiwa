@@ -31,7 +31,8 @@ Tell them in one or two sentences what you found, then ask these together:
 
 1. **Which AI should she think with?** Offer only what fits:
    - `claudeCode` is true: recommend `claude`. It needs no key and uses their plan's normal limits.
-   - They have a key or an account with credit: `openrouter`, `anthropic`, `openai`, `gemini` or `groq`. A ChatGPT or Gemini subscription is not an API key; API use is paid separately.
+   - Eligible ChatGPT subscribers can select `chatgpt` and approve plan usage through Continue with ChatGPT in the app. Let them complete sign-in themselves. This uses their plan allowance or credits.
+   - For API access with a key, choose `openrouter`, `anthropic`, `openai`, `gemini` or `groq`. API billing is separate from subscription usage.
    - They want it free and private: a local model, if `localModel.model` is not null. With less than 24 GB of graphics memory, say honestly that she will be noticeably simpler.
    - They only want to try it: `groq` has a free plan, limited to about three replies a minute.
 2. **Which voice?** Recommend AivisSpeech (free, about the best for Japanese). VOICEVOX also works. The browser voice needs nothing.
@@ -57,6 +58,7 @@ npm run setup -- --yes
 
 ```text
 npm run connect -- brain claude
+npm run connect -- brain chatgpt
 npm run connect -- brain ollama --model gemma4
 npm run connect -- brain openrouter
 npm run connect -- ears none

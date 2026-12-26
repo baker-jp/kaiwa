@@ -17,7 +17,8 @@ const LIST = {
     },
     anthropic: { name: 'Anthropic API (Claude)', model: 'claude-sonnet-5-6', small: 'claude-haiku-5-5' },
     claude: { name: 'Claude Code (your own sign-in)', keyless: true, fixed: true },
-    openai: { name: 'OpenAI (ChatGPT models)', url: OPENAI, model: 'gpt-6.1-terra', small: 'gpt-6-luna' },
+    chatgpt: { name: 'ChatGPT plan', keyless: true, fixed: true },
+    openai: { name: 'OpenAI API (API key)', url: OPENAI, model: 'gpt-6.1-terra', small: 'gpt-6-luna' },
     gemini: { name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: '', small: '' },
     groq: { name: 'Groq (free plan available)', url: GROQ, model: 'openai/gpt-oss-120b', small: 'openai/gpt-oss-20b' },
     ollama: { name: 'Ollama (on this computer)', url: 'http://127.0.0.1:11434/v1', model: '', small: '', keyless: true },
@@ -72,6 +73,10 @@ function of(group) {
     base = LIST[group][id],
     own = g[id] || {};
   const v = (k) => own[k] || base[k] || '';
+  if (id === 'chatgpt') {
+    const plan = require('./chatgpt-session.cjs').view();
+    return { id, name: base.name, model: plan.model || '', small: plan.small || '', plan };
+  }
   return {
     id,
     name: base.name,
@@ -88,6 +93,11 @@ function missing() {
   const s = of('brain'),
     b = LIST.brain[s.id];
   if (s.id === 'claude') return null;
+  if (s.id === 'chatgpt') {
+    if (!s.plan.enabled) return 'signin';
+    if (s.plan.blocked) return s.plan.blocked;
+    return s.model && s.small ? null : 'catalog';
+  }
   if (!b.keyless && !s.key) return 'key';
   if (s.id !== 'anthropic' && !s.url) return 'url';
   return s.model ? null : 'model';
@@ -122,7 +132,9 @@ function view() {
           keyless: !!b.keyless,
           ownUrl: !!b.ownUrl,
           fixed: !!b.fixed,
-          list: Object.entries(LIST[g]).map(([id, x]) => [id, x.name]),
+          list: Object.entries(LIST[g])
+            .filter(([id]) => id !== 'claude' || s.id === 'claude' || require('./brain.cjs').locate())
+            .map(([id, x]) => [id, x.name]),
         },
       ];
     }),
@@ -131,6 +143,7 @@ function view() {
 async function models() {
   // names to choose from; an empty list only means that you have to type the name
   const s = of('brain');
+  if (s.id === 'chatgpt') return [];
   if (s.id === 'claude' || (!s.key && !LIST.brain[s.id].keyless)) return [];
   if (s.id === 'anthropic') {
     const l = [];

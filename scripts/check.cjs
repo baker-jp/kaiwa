@@ -108,7 +108,15 @@ function local(gb) {
   row('Page', facts.pageBuilt ? 'ready' : 'not built: npm run setup');
   row('PC control', facts.pcControl ? 'ready' : process.platform === 'win32' ? 'not built: npm run setup' : 'Windows only');
   const b = S.of('brain'),
-    WHY = { key: 'an API key', url: 'an address', model: 'a model name' };
+    WHY = {
+      key: 'an API key',
+      url: 'an address',
+      model: 'a model name',
+      signin: 'ChatGPT plan authorization in Settings',
+      catalog: 'the ChatGPT model list in Settings',
+      ineligible: 'an eligible ChatGPT account',
+      planLimit: 'available ChatGPT plan usage',
+    };
   row('AI in use', `${b.name}${b.model ? ', ' + b.model : ''}${facts.brainMissing ? ' (still needs ' + WHY[facts.brainMissing] + ')' : ''}`);
   row('Speech in use', S.of('ears').name);
   row('Voice in use', S.of('voice').name);
@@ -128,7 +136,7 @@ function local(gb) {
       row(k, t[k].ok ? `works. ${t[k].say}` : 'FAILED: ' + t[k].error);
     };
     await step('AI', async () => {
-      if (facts.brainMissing) throw Error('needs ' + WHY[facts.brainMissing] + '. Use "npm run connect" or the settings page.');
+      if (facts.brainMissing) throw Error('needs ' + WHY[facts.brainMissing] + '. Open Kaiwa settings.');
       const L = B.line(B.system({ card: require('../src/card.cjs').clean({}), level: 'normal', recast: 'standard' }), 'sonnet'),
         go = Date.now();
       let first = 0;

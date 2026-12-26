@@ -56,7 +56,12 @@ class ApiLine {
       };
     let out;
     try {
-      const u = this.service.id === 'anthropic' ? await this.claude(stop.signal, hear) : await this.open(stop.signal, hear),
+      const u =
+          this.service.id === 'chatgpt'
+            ? await this.plan(stop.signal, hear)
+            : this.service.id === 'anthropic'
+              ? await this.claude(stop.signal, hear)
+              : await this.open(stop.signal, hear),
         text = clean(j.text),
         o = u.out ?? tokens(text),
         all = u.all ?? tokens(this.sys) + this.past.reduce((n, m) => n + m.content.reduce((k, c) => k + (c.text ? tokens(c.text) : 300), 0), 0);
@@ -70,10 +75,10 @@ class ApiLine {
         ? { ok: false, why: 'cut', text }
         : { ok: !!text, why: text ? undefined : 'fail', text, out: o, total: all + o, ms: Date.now() - at };
     } catch (e) {
-      out = { ok: false, why: j.cut ? 'cut' : why(e), text: clean(j.text) };
+      out = { ok: false, why: j.cut ? 'cut' : e.reason || why(e), text: clean(j.text) };
       if (!j.cut) {
         this.dead = true;
-        if (process.env.KAIWA_TRACE) console.log('service', e.status || '', e.message);
+        if (process.env.KAIWA_TRACE) console.log('service', e.status || '', this.service.id === 'chatgpt' ? out.why : e.message);
       }
     }
     clearTimeout(late);
@@ -107,6 +112,48 @@ class ApiLine {
     const u = (await s.finalMessage()).usage,
       again = u.cache_read_input_tokens || 0;
     return { again, all: u.input_tokens + (u.cache_creation_input_tokens || 0) + again, out: u.output_tokens };
+  }
+  async plan(signal, hear) {
+    const session = require('./chatgpt-session.cjs'),
+      { createParser } = require('eventsource-parser');
+    const id = this.service.plan.active;
+    const input = this.past.map(({ role, content }) => ({
+      role,
+      content:
+        role === 'assistant'
+          ? content.map((c) => c.text).join('\n')
+          : content.map((c) =>
+              c.text != null
+                ? { type: 'input_text', text: c.text }
+                : { type: 'input_image', image_url: 'data:' + c.source.media_type + ';base64,' + c.source.data },
+            ),
+    }));
+    const r = await session.api(id, '/responses', {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ model: this.name, instructions: this.sys, input, stream: true, store: false }),
+    });
+    if (!r.ok) throw session.failure(id, r.status, (await r.json().catch(() => ({}))).error);
+    let usage;
+    const parser = createParser({
+      onEvent: ({ data }) => {
+        if (data === '[DONE]') return;
+        const event = JSON.parse(data);
+        if (event.type === 'response.output_text.delta') hear(event.delta);
+        if (['error', 'response.failed', 'response.incomplete'].includes(event.type))
+          throw session.failure(id, 0, event.response?.error || event.error || event);
+        if (event.type === 'response.completed') {
+          const u = event.response.usage || {};
+          usage = { all: u.input_tokens, out: u.output_tokens, again: u.input_tokens_details?.cached_tokens };
+        }
+      },
+    });
+    const decoder = new TextDecoder();
+    for await (const chunk of r.body) {
+      parser.feed(decoder.decode(chunk, { stream: true }));
+      if (usage) return usage;
+    }
+    throw session.failure(id, 0);
   }
   async open(signal, hear) {
     // everything that speaks the OpenAI way

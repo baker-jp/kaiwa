@@ -203,6 +203,23 @@ server.listen(0, '127.0.0.1', async () => {
     assert.ok(!/secret/.test(v));
     assert.ok(S.view().brain.hasKey);
   });
+  await test('Claude Code is offered only where it is installed or in use', () => {
+    const D = process.env.KAIWA_DATA,
+      offered = () => S.view().brain.list.some(([id]) => id === 'claude'),
+      own = Object.fromEntries(['PATH', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'].map((k) => [k, process.env[k]])),
+      exe = path.join(D, process.platform === 'win32' ? 'claude.exe' : 'claude');
+    for (const k in own) process.env[k] = D;
+    try {
+      assert.ok(!offered());
+      S.set('brain', { id: 'claude' });
+      assert.ok(offered());
+      S.set('brain', { id: 'custom' });
+      fs.writeFileSync(exe, '');
+      assert.ok(offered());
+    } finally {
+      for (const k in own) own[k] === undefined ? delete process.env[k] : (process.env[k] = own[k]);
+    }
+  });
   await test('bad addresses are refused', () => {
     S.set('ears', { id: 'custom', url: 'file:///etc' });
     assert.equal(S.of('ears').url, '');

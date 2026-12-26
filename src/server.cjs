@@ -315,6 +315,7 @@ function drop(why) {
 // The first thing she says on the phone is made while the page is open, so she picks up at once.
 const HELLO = '〔電話がつながった。前の話の続きか、今の時間に合うことから、先に話しかける〕';
 function prepare() {
+  if (S.of('brain').id === 'chatgpt') return; // Start plan usage only when the user calls or sends a message.
   if (
     call ||
     turn ||
@@ -471,6 +472,7 @@ async function reply(
     if (L.dead && line === L) line = null;
     look(call ? 'listening' : 'idle');
     tx({ t: 'error', why: r.why });
+    if (S.of('brain').id === 'chatgpt') tx(status());
     return;
   }
   L.meter?.real(r.total);
@@ -1813,17 +1815,36 @@ function nudge() {
 }
 
 const keepCfg = () => save('settings.json', Object.fromEntries(Object.entries(cfg).filter(([k, x]) => x !== DEF[k])));
+function resetBrain() {
+  drop('new');
+  line?.stop();
+  helper?.stop();
+  line = helper = null;
+  TR.stop();
+  geo.stop();
+  finder.stop();
+}
+function planChanged(note, welcome = false) {
+  if (S.of('brain').id !== 'chatgpt') return;
+  resetBrain();
+  ready();
+  tx(status());
+  if (note) tx({ t: 'plan', note, welcome });
+}
 function message(m) {
+  if (m.t === 'plan' && S.of('brain').id === 'chatgpt') {
+    if (m.action === 'signout') resetBrain();
+    require('./chatgpt-web.cjs')
+      .action(m)
+      .then((note) => planChanged(note))
+      .catch((e) => planChanged(e.reason || 'unavailable'));
+    return;
+  }
   if (m.t === 'service') {
+    if (m.group === 'brain') require('./chatgpt-session.cjs').cancel();
     S.set(m.group, m.v || {});
     if (m.group === 'brain') {
-      drop('new');
-      line?.stop();
-      helper?.stop();
-      line = helper = null;
-      TR.stop();
-      geo.stop();
-      finder.stop();
+      resetBrain();
       ready();
     }
     if (m.group === 'voice')
@@ -2040,6 +2061,7 @@ const server = http.createServer(async (q, s) => {
     if (!/^(127\.0\.0\.1|localhost)(:|$)/.test(q.headers.host || '') || (q.headers.origin && !OK.has(q.headers.origin))) return send(403, '{}');
     const u = new URL(q.url, 'http://x'),
       p = decodeURIComponent(u.pathname);
+    if (u.pathname === '/auth/start' || u.pathname === '/auth/callback') return require('./chatgpt-web.cjs').handle(q, s, u, PORT, planChanged);
     if (p === '/scenes') return send(200, JSON.stringify(SC.list()));
     if (p.startsWith('/scenes/')) {
       const f = SC.read(p.slice(8));
