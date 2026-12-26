@@ -164,14 +164,10 @@ async function finish(params) {
     keep(a, t);
     a.identity = t.id_token;
     a.email = payload.email;
-    const enabled = usable(a),
-      welcome = enabled && !a.welcomed;
-    if (enabled) {
-      a.welcomed = true;
-      blocked = null;
-    }
+    const enabled = usable(a);
+    if (enabled) blocked = null;
     if (enabled || !usable(current(db))) db.active = a.id;
-    return { enabled, welcome };
+    return enabled;
   });
 }
 async function access(refused) {
@@ -220,6 +216,16 @@ async function loadModels() {
     a.small = first(a.small, 'gpt-6-luna', a.model);
   });
 }
+// True once for each account, when it can use its plan.
+async function welcome() {
+  const due = (a) => usable(a) && !a.welcomed && blocked !== 'ineligible';
+  if (!due(current(read()))) return false;
+  return update((db) => {
+    const a = current(db);
+    if (!due(a)) return false;
+    return (a.welcomed = true);
+  });
+}
 const choose = (wanted) =>
   update((db) => {
     const a = current(db);
@@ -238,4 +244,4 @@ const signOut = () =>
     blocked = null;
     return revoked;
   });
-module.exports = { view, begin, finish, request, failure, loadModels, choose, signOut };
+module.exports = { view, begin, finish, request, failure, loadModels, welcome, choose, signOut };
