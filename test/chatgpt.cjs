@@ -30,7 +30,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)),
 console.log = (...a) => printed.push(a.join(' '));
 
 // Every token starts with "secret", so one search finds a leak.
-const openai = { grant: true, nonce: null, key: null, client: 'app-1', life: 3600, answer: 'ok', valid: null, refresh: 'ok', revoke: 200 },
+const openai = {
+    grant: true,
+    nonce: null,
+    key: null,
+    client: 'app-1',
+    life: 3600,
+    answer: 'ok',
+    fail: null,
+    valid: null,
+    refresh: 'ok',
+    revoke: 200,
+  },
   seen = { talks: [], refreshes: 0, revoked: [] };
 let n = 0,
   asked;
@@ -69,6 +80,7 @@ async function pretend(url, o = {}) {
     return new Response('', { status: openai.revoke });
   }
   if (o.headers.authorization !== 'Bearer ' + openai.valid) return Response.json({ detail: 'no' }, { status: 401 });
+  if (openai.fail) return Response.json(openai.fail.body, { status: openai.fail.status });
   if (url === API + '/models')
     return Response.json({
       models: [
@@ -86,6 +98,7 @@ async function pretend(url, o = {}) {
       { type: 'response.completed', response: { usage: { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: 80 } } } },
     );
   if (openai.answer === 'limit') say.push({ type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } });
+  if (openai.answer.type) say.push(openai.answer);
   const bytes = Buffer.from(say.map((e) => `event: ${e.type}\r\ndata: ${JSON.stringify(e)}\r\n\r\n`).join(''));
   return new Response(
     new ReadableStream({
@@ -249,6 +262,51 @@ async function main() {
   openai.answer = 'ok';
   await act('reload');
   assert.ok((await ask()).ok);
+
+  // Any other failure is told as it is, and the next request is sent.
+  const coded = (status, code) => ({ status, body: { error: { code } } });
+  for (const [fail, why] of [
+    [coded(429, 'rate_limit_exceeded'), 'busy'],
+    [{ status: 429, body: {} }, 'busy'],
+    [coded(503, 'subscription_sharing_usage_unavailable'), 'busy'],
+    [{ status: 503, body: { detail: 'unavailable' } }, 'busy'],
+    [coded(403, 'subscription_sharing_route_not_supported'), 'refused'],
+    [coded(403, 'chatpass_v2_scope_not_authorized'), 'refused'],
+    [{ status: 403, body: { detail: 'subscription_sharing_user_not_eligible' } }, 'refused'],
+  ]) {
+    openai.fail = fail;
+    assert.equal((await ask()).why, why, JSON.stringify(fail));
+    openai.fail = null;
+    assert.equal(PLAN.view().blocked, null, JSON.stringify(fail));
+    assert.ok((await ask()).ok);
+  }
+  const failed = (code) => ({ type: 'response.failed', response: { error: { code } } });
+  for (const answer of [failed('rate_limit_exceeded'), failed('subscription_sharing_usage_unavailable'), { type: 'error', code: 'server_error' }]) {
+    openai.answer = answer;
+    assert.equal((await ask()).why, 'fail');
+    openai.answer = 'ok';
+    assert.equal(PLAN.view().blocked, null, JSON.stringify(answer));
+    assert.ok((await ask()).ok);
+  }
+  openai.fail = coded(429, 'rate_limit_exceeded');
+  await act('reload');
+  assert.deepEqual([all('error').at(-1).why, PLAN.view().blocked, PLAN.view().models.length], ['busy', null, 2]);
+
+  // The two codes that stop the plan do so from a response or a stream.
+  for (const [fail, answer, why] of [
+    [coded(429, 'subscription_sharing_usage_limit_exceeded'), 'ok', 'planLimit'],
+    [coded(403, 'subscription_sharing_user_not_eligible'), 'ok', 'ineligible'],
+    [null, failed('subscription_sharing_user_not_eligible'), 'ineligible'],
+  ]) {
+    Object.assign(openai, { fail, answer });
+    assert.equal((await ask()).why, why);
+    Object.assign(openai, { fail: null, answer: 'ok' });
+    const sent = seen.talks.length;
+    assert.equal((await ask()).why, why);
+    assert.deepEqual([PLAN.view().blocked, seen.talks.length], [why, sent]);
+    await act('reload');
+    assert.ok((await ask()).ok);
+  }
 
   // A second account takes over only when its plan is allowed.
   openai.client = 'app-2';

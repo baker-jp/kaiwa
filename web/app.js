@@ -719,6 +719,8 @@ const WHY = {
   catalog: 'ChatGPT のモデルを読み込めません。設定で更新してください。(Could not load the ChatGPT models. Refresh them in the settings)',
   planLimit: 'ChatGPT プランの上限に達しました。(ChatGPT plan limit reached. See Manage usage in the settings)',
   ineligible: 'このアカウントでは ChatGPT プランを使えません。(This account or workspace cannot share its ChatGPT plan)',
+  busy: 'ChatGPT が混み合っています。少し待ってからもう一度試してください。(ChatGPT is busy. Wait a little and try again)',
+  refused: 'OpenAI がこのリクエストを受け付けませんでした。(OpenAI refused this request)',
   storage:
     '保存した ChatGPT のサインインを開けません。(Could not open the saved ChatGPT sign-in. It only opens for the computer account that saved it)',
   localOnly:
