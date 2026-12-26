@@ -82,7 +82,7 @@ It checks your graphics card, asks which AI and voice you want, installs everyth
    npm run check
    ```
 
-4. Start it. The settings open by themselves the first time. Choose an AI and follow the sign-in or API key instructions for that service.
+4. Start it. The settings open by themselves the first time. Choose an AI, then sign in or paste your API key.
 
    ```text
    npm start
@@ -98,8 +98,8 @@ On Windows you can start it later by double-clicking `start.vbs`. Kaiwa opens in
 
 | Choice | What you need | Notes |
 | --- | --- | --- |
-| Claude Code | Claude Code installed and signed in | Listed once it is installed. Uses the normal limits of your Claude plan. This is what the app was built and tested with. |
-| ChatGPT plan | An eligible ChatGPT account and permission to share plan usage | Uses your plan allowance or credits. No API key required. |
+| Claude Code | Claude Code installed and signed in | Uses the normal limits of your Claude plan. This is what the app was built and tested with. |
+| ChatGPT plan | A ChatGPT account that may share its plan | Uses your plan allowance or credits. No API key. |
 | Anthropic API | API key | The same models, paid per use. |
 | OpenRouter | API key | One key for almost every model. |
 | OpenAI, Google Gemini | API key | For Gemini, choose a model from the list. |
@@ -109,15 +109,11 @@ On Windows you can start it later by double-clicking `start.vbs`. Kaiwa opens in
 
 There are two models: one talks, and a small one writes corrections and keeps the memory. **How clever and funny she is depends mostly on the model that talks.** With Claude Sonnet 5.6 she handled 74 of 76 difficult moments in our own test (sarcasm, puns, trick questions, things said much earlier). In a much shorter try, gpt-oss-120b on Groq followed the conversation well but was plainer company. The other services were tested only with a simulated server.
 
-**Use your ChatGPT plan**
+**With your ChatGPT plan**
 
-In the sliders menu, choose **アプリの設定 → つなぐもの → Subscription → ChatGPT plan**. Click **Continue with ChatGPT** and approve plan usage in your browser. You can also select this provider before opening Kaiwa with `npm run connect -- brain chatgpt`. Once signed in, choose conversation and helper models from the list available to your account.
+Choose **ChatGPT plan** in the app settings, press **Continue with ChatGPT** and allow plan usage in your browser. Conversation, corrections, translations and memory then count toward your plan or credits, which you can limit under [Manage usage](https://chatgpt.com/settings/usage). At the limit she stops until you press **もう一度試す / Try again**. Kaiwa never moves to the paid OpenAI API by itself.
 
-Use **API key** for separately billed providers or **Server** for Ollama and other compatible servers. Browsing these sections leaves your active provider unchanged.
-
-Conversation, corrections, translations and memory requests count toward your plan or credits. [Manage usage](https://chatgpt.com/settings/usage) to set limits. Kaiwa pauses plan requests at a usage limit. After access is available again, choose **もう一度試す / Retry**. Switching to the separately billed OpenAI API requires selecting it explicitly.
-
-Kaiwa saves a local session for each registration, protected with Windows DPAPI on Windows and owner-only file permissions on Unix. **Sign out** clears that account’s tokens and attempts to revoke the session. You can also disconnect Kaiwa in ChatGPT settings. Keep the local data folder private.
+The sign-in is kept in `data/chatgpt.session`: encrypted for your Windows account, or readable only by you on macOS and Linux. **Sign out** ends the session at OpenAI and deletes the tokens.
 
 Looking things up on the web works with Claude Code, Anthropic and OpenRouter. Seeing your screen and photos needs a model that accepts images.
 
