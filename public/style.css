@@ -331,7 +331,8 @@ aside h2 {
 .f input[type='text'],
 .f input[type='password'],
 .f textarea,
-.f select {
+.f select,
+.plan select {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -353,73 +354,39 @@ aside h2 {
   margin-top: 5px;
   font-size: 13px;
 }
-.connection-methods {
-  margin: 12px 0 4px;
-}
-.connection-methods button span {
-  display: block;
-  font-size: 11px;
-}
-.brain-connection > .f:first-of-type {
-  border-top: 0;
-}
-.connection-notice {
-  display: block;
-  color: var(--dim);
-  font-size: 12px;
-  margin: 6px 0 14px;
-}
 .plan {
+  margin-bottom: 14px;
   padding: 14px;
   border-radius: 14px;
   border: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.plan strong {
-  color: var(--green);
+.plan > *,
+.plan .big {
   display: block;
-}
-.plan-link,
-.plan button {
-  color: var(--pink);
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.plan form,
-.plan .f,
-.plan button {
   margin-top: 10px;
 }
-.plan .plan-login,
-.plan-welcome button {
-  display: block;
+.plan small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.plan [role='alert'] {
+  color: var(--red);
+}
+.plan .big {
   width: 100%;
   padding: 11px 8px;
   border-radius: 24px;
-  font:
-    600 15px/1.4 system-ui,
-    sans-serif;
-  text-decoration: none;
-  color: #111;
-  background: white;
   border: 1px solid #ccc;
+  background: #fff;
+  color: #111;
+  font-weight: 600;
 }
-.plan-welcome {
-  color: var(--ink);
-  background: var(--panel);
+dialog.plan {
   margin: auto;
   width: min(400px, 90vw);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 24px;
-}
-.plan-welcome p,
-.plan-welcome button {
-  margin-top: 16px;
-}
-.plan-welcome::backdrop {
-  background: #0008;
+  color: var(--ink);
+  background: var(--panel);
 }
 .seg {
   display: flex;

@@ -15,6 +15,7 @@ try {
   /* keys can also be typed into the settings */
 }
 const S = require('./services.cjs'),
+  PLAN = require('./chatgpt-session.cjs'),
   E = require('./ears.cjs'),
   V = require('./voice.cjs'),
   B = require('./brain.cjs'),
@@ -315,7 +316,7 @@ function drop(why) {
 // The first thing she says on the phone is made while the page is open, so she picks up at once.
 const HELLO = '〔電話がつながった。前の話の続きか、今の時間に合うことから、先に話しかける〕';
 function prepare() {
-  if (S.of('brain').id === 'chatgpt') return; // Start plan usage only when the user calls or sends a message.
+  if (S.of('brain').id === 'chatgpt') return; // opening the page must not use the plan
   if (
     call ||
     turn ||
@@ -472,7 +473,7 @@ async function reply(
     if (L.dead && line === L) line = null;
     look(call ? 'listening' : 'idle');
     tx({ t: 'error', why: r.why });
-    if (S.of('brain').id === 'chatgpt') tx(status());
+    tx(status());
     return;
   }
   L.meter?.real(r.total);
@@ -1815,36 +1816,49 @@ function nudge() {
 }
 
 const keepCfg = () => save('settings.json', Object.fromEntries(Object.entries(cfg).filter(([k, x]) => x !== DEF[k])));
-function resetBrain() {
-  drop('new');
-  line?.stop();
-  helper?.stop();
-  line = helper = null;
-  TR.stop();
-  geo.stop();
-  finder.stop();
+async function planAction(m) {
+  if (m.action === 'choose') await PLAN.choose(m);
+  if (m.action === 'reload') {
+    await PLAN.loadModels();
+    tx({ t: 'did', text: 'ChatGPT のモデルを更新しました。(ChatGPT models refreshed)' });
+  }
+  if (m.action === 'signout' && !(await PLAN.signOut())) tx({ t: 'error', why: 'localOnly' });
 }
-function planChanged(note, welcome = false) {
-  if (S.of('brain').id !== 'chatgpt') return;
-  resetBrain();
-  ready();
-  tx(status());
-  if (note) tx({ t: 'plan', note, welcome });
+async function planCallback(params) {
+  try {
+    const { enabled, welcome } = await PLAN.finish(params),
+      problem = enabled ? await PLAN.loadModels().catch((e) => e.reason || 'catalog') : 'permission';
+    if (enabled) message({ t: 'service', group: 'brain', v: { id: 'chatgpt' } });
+    else tx(status());
+    if (!problem) {
+      if (welcome) tx({ t: 'welcome' });
+      return 'ChatGPT プランにつながりました。/ Your ChatGPT plan is connected.';
+    }
+    tx({ t: 'error', why: problem });
+    return 'サインインしました。続きは Kaiwa の設定を見てください。/ Signed in. See the Kaiwa settings for the next step.';
+  } catch (e) {
+    return e.reason === 'declined'
+      ? 'サインインをやめました。何も変わっていません。/ Sign-in cancelled. Nothing has changed.'
+      : 'サインインできませんでした。Kaiwa の設定からもう一度試してください。/ Sign-in did not finish. Try again from the Kaiwa settings.';
+  }
 }
 function message(m) {
-  if (m.t === 'plan' && S.of('brain').id === 'chatgpt') {
-    if (m.action === 'signout') resetBrain();
-    require('./chatgpt-web.cjs')
-      .action(m)
-      .then((note) => planChanged(note))
-      .catch((e) => planChanged(e.reason || 'unavailable'));
+  if (m.t === 'plan') {
+    planAction(m)
+      .catch((e) => tx({ t: 'error', why: e.reason || (m.action === 'reload' ? 'catalog' : 'storage') }))
+      .then(() => message({ t: 'service', group: 'brain' })); // drops the lines that use the old account or model
     return;
   }
   if (m.t === 'service') {
-    if (m.group === 'brain') require('./chatgpt-session.cjs').cancel();
     S.set(m.group, m.v || {});
     if (m.group === 'brain') {
-      resetBrain();
+      drop('new');
+      line?.stop();
+      helper?.stop();
+      line = helper = null;
+      TR.stop();
+      geo.stop();
+      finder.stop();
       ready();
     }
     if (m.group === 'voice')
@@ -2061,7 +2075,20 @@ const server = http.createServer(async (q, s) => {
     if (!/^(127\.0\.0\.1|localhost)(:|$)/.test(q.headers.host || '') || (q.headers.origin && !OK.has(q.headers.origin))) return send(403, '{}');
     const u = new URL(q.url, 'http://x'),
       p = decodeURIComponent(u.pathname);
-    if (u.pathname === '/auth/start' || u.pathname === '/auth/callback') return require('./chatgpt-web.cjs').handle(q, s, u, PORT, planChanged);
+    if (p === '/auth/start') {
+      // Other websites were refused above by their Origin. A plain link sends none.
+      if (q.method !== 'POST' || !q.headers.origin) return send(403, '{}');
+      s.writeHead(303, { location: await PLAN.begin(`http://127.0.0.1:${PORT}/auth/callback`, u.searchParams.get('account')) });
+      return s.end();
+    }
+    if (p === '/auth/callback') {
+      const text = await planCallback(u.searchParams);
+      return send(
+        200,
+        `<!doctype html><meta name="viewport" content="width=device-width"><title>Kaiwa</title><body style="background:#1e1e2e;color:#e9ebf8;font:18px/1.6 system-ui;margin:15vh auto;max-width:30em;padding:2em"><p>${text}<p>このタブは閉じてください。/ You can close this tab.`,
+        'text/html; charset=utf-8',
+      );
+    }
     if (p === '/scenes') return send(200, JSON.stringify(SC.list()));
     if (p.startsWith('/scenes/')) {
       const f = SC.read(p.slice(8));

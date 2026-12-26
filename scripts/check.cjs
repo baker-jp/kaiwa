@@ -112,10 +112,8 @@ function local(gb) {
       key: 'an API key',
       url: 'an address',
       model: 'a model name',
-      signin: 'ChatGPT plan authorization in Settings',
-      catalog: 'the ChatGPT model list in Settings',
-      ineligible: 'an eligible ChatGPT account',
-      planLimit: 'available ChatGPT plan usage',
+      signin: 'you to sign in with ChatGPT in the settings',
+      catalog: 'its list of models: refresh it in the settings',
     };
   row('AI in use', `${b.name}${b.model ? ', ' + b.model : ''}${facts.brainMissing ? ' (still needs ' + WHY[facts.brainMissing] + ')' : ''}`);
   row('Speech in use', S.of('ears').name);
@@ -136,7 +134,7 @@ function local(gb) {
       row(k, t[k].ok ? `works. ${t[k].say}` : 'FAILED: ' + t[k].error);
     };
     await step('AI', async () => {
-      if (facts.brainMissing) throw Error('needs ' + WHY[facts.brainMissing] + '. Open Kaiwa settings.');
+      if (facts.brainMissing) throw Error('needs ' + WHY[facts.brainMissing] + '. Use "npm run connect" or the settings page.');
       const L = B.line(B.system({ card: require('../src/card.cjs').clean({}), level: 'normal', recast: 'standard' }), 'sonnet'),
         go = Date.now();
       let first = 0;

@@ -1,6 +1,7 @@
 'use strict';
 // One conversation with an AI service, used exactly like a line to Claude Code (see Line in brain.cjs): send() streams the answer, cancel() cuts it off.
 const S = require('./services.cjs'),
+  plan = require('./chatgpt-session.cjs'),
   { tokens } = require('./mind.cjs');
 const why = (e) =>
   e.status === 401 || e.status === 403
@@ -76,12 +77,8 @@ class ApiLine {
       };
     let out;
     try {
-      const u =
-          this.service.id === 'chatgpt'
-            ? await this.plan(stop.signal, hear)
-            : this.service.id === 'anthropic'
-              ? await this.claude(stop.signal, hear)
-              : await this.open(stop.signal, hear),
+      const way = { anthropic: 'claude', chatgpt: 'plan' }[this.service.id] || 'open',
+        u = await this[way](stop.signal, hear),
         text = clean(j.text),
         o = u.out ?? tokens(text),
         all = u.all ?? tokens(this.sys) + this.past.reduce((n, m) => n + m.content.reduce((k, c) => k + (c.text ? tokens(c.text) : 300), 0), 0);
@@ -98,7 +95,7 @@ class ApiLine {
       out = { ok: false, why: j.cut ? 'cut' : e.reason || why(e), text: clean(j.text) };
       if (!j.cut) {
         this.dead = true;
-        if (process.env.KAIWA_TRACE) console.log('service', e.status || '', this.service.id === 'chatgpt' ? out.why : e.message);
+        if (process.env.KAIWA_TRACE) console.log('service', e.status || '', e.message);
       }
     }
     clearTimeout(late);
@@ -134,35 +131,29 @@ class ApiLine {
     return { again, all: u.input_tokens + (u.cache_creation_input_tokens || 0) + again, out: u.output_tokens };
   }
   async plan(signal, hear) {
-    const session = require('./chatgpt-session.cjs');
-    const id = this.service.plan.active;
+    // a ChatGPT plan answers only through OpenAI's Responses API
     const input = this.past.map(({ role, content }) => ({
-      role,
-      content:
-        role === 'assistant'
-          ? content.map((c) => c.text).join('\n')
-          : content.map((c) =>
-              c.text != null
-                ? { type: 'input_text', text: c.text }
-                : { type: 'input_image', image_url: 'data:' + c.source.media_type + ';base64,' + c.source.data },
-            ),
-    }));
-    const r = await session.api(id, '/responses', {
-      method: 'POST',
-      signal,
-      body: JSON.stringify({ model: this.name, instructions: this.sys, input, stream: true, store: false }),
-    });
-    if (!r.ok) throw session.failure(id, r.status, (await r.json().catch(() => ({}))).error);
-    for await (const event of events(r.body)) {
-      if (event.type === 'response.output_text.delta') hear(event.delta);
-      if (['error', 'response.failed', 'response.incomplete'].includes(event.type))
-        throw session.failure(id, 0, event.response?.error || event.error || event);
-      if (event.type === 'response.completed') {
-        const u = event.response.usage || {};
+        role,
+        content:
+          role === 'assistant'
+            ? content.map((c) => c.text).join('\n')
+            : content.map((c) =>
+                c.text != null
+                  ? { type: 'input_text', text: c.text }
+                  : { type: 'input_image', image_url: `data:${c.source.media_type};base64,${c.source.data}` },
+              ),
+      })),
+      body = JSON.stringify({ model: this.name, instructions: this.sys, input, stream: true, store: false });
+    const r = await plan.request('/responses', { method: 'POST', signal, body });
+    for await (const m of events(r.body)) {
+      if (m.type === 'response.output_text.delta') hear(m.delta);
+      else if (['error', 'response.failed', 'response.incomplete'].includes(m.type)) throw plan.failure(m.response?.error || m.error || m);
+      else if (m.type === 'response.completed') {
+        const u = m.response.usage || {};
         return { all: u.input_tokens, out: u.output_tokens, again: u.input_tokens_details?.cached_tokens };
       }
     }
-    throw session.failure(id, 0);
+    throw plan.failure();
   }
   async open(signal, hear) {
     // everything that speaks the OpenAI way

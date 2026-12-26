@@ -1,318 +1,241 @@
 'use strict';
-// Sign in with ChatGPT for local open-source clients. Credentials stay in the Node process and the protected local store.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto'),
-  { execFileSync } = require('node:child_process'),
-  lock = require('proper-lockfile');
-const ISSUER = 'https://auth.openai.com',
-  RESOURCE = 'https://api.openai.com/v1',
-  REGISTER = 'dynamic_agent_client',
-  DIRECT = 'chatgpt.tokens.use.direct',
-  SCOPES = 'openid profile email offline_access resource.invoke ' + DIRECT;
-const random = () => crypto.randomBytes(32).toString('base64url');
-const problem = (reason, status = 401) => Object.assign(Error(reason), { reason, status });
+// Sign in with ChatGPT, and requests that use the plan: https://developers.openai.com/siwc/token-sharing-open-source
+// Tokens stay in this process and in data/chatgpt.session.
+const fs = require('fs'),
+  path = require('path'),
+  crypto = require('crypto'),
+  { execFileSync } = require('child_process'),
+  { lock } = require('proper-lockfile');
+const DATA = process.env.KAIWA_DATA || path.join(require('./root.cjs'), 'data'),
+  FILE = path.join(DATA, 'chatgpt.session');
+const AUTH = 'https://auth.openai.com',
+  API = 'https://api.openai.com/v1',
+  PLAN = 'chatgpt.tokens.use.direct';
+const ENDED = new Set([
+  'invalid_grant',
+  'invalid_refresh_token',
+  'token_expired',
+  'refresh_token_expired',
+  'refresh_token_invalidated',
+  'refresh_token_reused',
+]);
+const random = () => crypto.randomBytes(32).toString('base64url'),
+  problem = (reason, status) => Object.assign(Error(reason), { reason, status });
 
-// Windows DPAPI binds the encrypted file to the current Windows user. Only stdin carries the payload.
-function protect(bytes, decode = false) {
-  if (process.platform !== 'win32') return bytes;
-  const exe = path.join(process.env.WINDIR, 'System32/WindowsPowerShell/v1.0/powershell.exe');
-  const script = [
-    "$ErrorActionPreference='Stop'",
-    'Add-Type -AssemblyName System.Security',
-    '$b=[Convert]::FromBase64String([Console]::In.ReadToEnd())',
-    '$r=[Security.Cryptography.ProtectedData]::' +
-      (decode ? 'Unprotect' : 'Protect') +
-      '($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)',
-    '[Console]::Write([Convert]::ToBase64String($r))',
-  ].join(';');
-  return Buffer.from(
-    execFileSync(exe, ['-NoProfile', '-NonInteractive', '-Command', script], {
-      input: bytes.toString('base64'),
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    }).toString(),
-    'base64',
-  );
+// Windows has no owner-only file mode, so there the file is encrypted for the signed-in Windows user.
+function dpapi(how, bytes) {
+  const exe = path.join(process.env.WINDIR, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security
+      $b=[Convert]::FromBase64String([Console]::In.ReadToEnd())
+      [Console]::Write([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${how}($b,$null,'CurrentUser')))`;
+  const out = execFileSync(exe, ['-NoProfile', '-NonInteractive', '-Command', script], {
+    input: bytes.toString('base64'),
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  return Buffer.from(out.toString(), 'base64');
+}
+const WINDOWS = process.platform === 'win32',
+  seal = (bytes) => (WINDOWS ? dpapi('Protect', bytes) : bytes),
+  unseal = (bytes) => (WINDOWS ? dpapi('Unprotect', bytes) : bytes);
+
+let saved = null,
+  savedAt = null;
+const changedAt = () => fs.statSync(FILE, { throwIfNoEntry: false })?.mtimeMs;
+function read() {
+  const at = changedAt();
+  if (at !== savedAt) {
+    savedAt = at;
+    saved = null;
+    saved = at ? JSON.parse(unseal(fs.readFileSync(FILE)).toString()) : { accounts: [] };
+  }
+  if (!saved) throw problem('storage');
+  return saved;
+}
+async function update(change) {
+  fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
+  // The app and "npm run check" can run together, and a refresh token works only once. PowerShell stops this process from
+  // renewing the lock while it runs, so the lock lasts a minute.
+  const release = await lock(FILE, { realpath: false, stale: 60e3, retries: { retries: 55, minTimeout: 100, maxTimeout: 500 } });
+  try {
+    const db = structuredClone(read()),
+      result = await change(db);
+    fs.writeFileSync(FILE + '.tmp', seal(Buffer.from(JSON.stringify(db))), { mode: 0o600 });
+    fs.renameSync(FILE + '.tmp', FILE);
+    saved = db;
+    savedAt = changedAt();
+    return result;
+  } finally {
+    await release();
+  }
 }
 
-function store(directory) {
-  const file = path.join(directory, 'chatgpt.session');
-  let cached, stamp;
-  function read() {
-    const time = fs.statSync(file, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
-    if (cached && time === stamp) return cached;
-    cached = time == null ? { accounts: [] } : JSON.parse(protect(fs.readFileSync(file), true).toString());
-    stamp = time;
-    return cached;
-  }
-  async function update(fn) {
-    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-    const release = await lock.lock(file, { realpath: false, stale: 60000, retries: { retries: 55, minTimeout: 100, maxTimeout: 500 } });
-    try {
-      const db = structuredClone(read());
-      const result = await fn(db);
-      const temp = file + '.' + random() + '.tmp';
-      try {
-        fs.writeFileSync(temp, protect(Buffer.from(JSON.stringify(db))), { flag: 'wx', mode: 0o600 });
-        fs.renameSync(temp, file);
-        stamp = fs.statSync(file, { bigint: true }).mtimeNs;
-        cached = db;
-      } finally {
-        fs.rmSync(temp, { force: true });
-      }
-      return result;
-    } finally {
-      await release();
-    }
-  }
-  return { read, update };
+const current = (db) => db.accounts.find((a) => a.id === db.active),
+  usable = (a) => !!a?.access && a.scopes.includes(PLAN);
+function keep(a, t) {
+  a.access = t.access_token;
+  a.refresh = t.refresh_token || a.refresh;
+  a.expires = Date.now() + t.expires_in * 1000;
+  if (t.scope) a.scopes = t.scope.split(' ');
 }
-
-const current = (db) => db.accounts.find((a) => a.id === db.active);
-function session(directory, request = fetch) {
-  const db = store(directory);
-  let pending,
-    jwks,
-    generation = 0;
-  const form = (route, fields) =>
-    request(ISSUER + '/api/accounts/oauth/' + route, {
-      method: 'POST',
-      body: new URLSearchParams(fields),
-      redirect: 'error',
-      signal: AbortSignal.timeout(12000),
-    });
-  function view() {
-    try {
-      const data = db.read(),
-        a = current(data);
-      return {
-        accounts: data.accounts.map(({ id, email }, i) => ({ id, label: (email || 'ChatGPT') + ' · ' + (i + 1) })),
-        active: a?.id,
-        signedIn: !!a?.access,
-        enabled: !!a?.access && a.scopes.includes(DIRECT),
-        models: a?.models || [],
-        model: a?.model,
-        small: a?.small,
-        blocked: blocked.get(a?.id),
-      };
-    } catch {
-      return { accounts: [], error: 'storage' };
+function clear(a) {
+  for (const k of ['access', 'refresh', 'identity', 'expires']) delete a[k];
+  a.scopes = [];
+}
+let attempt = null, // the sign-in that is open in the browser
+  blocked = null; // why the plan stopped answering; requests wait until the user tries again
+function view() {
+  try {
+    const db = read(),
+      a = current(db);
+    return {
+      accounts: db.accounts.map(({ id, email }, i) => ({ id, label: `${email || 'ChatGPT'} · ${i + 1}` })),
+      active: db.active,
+      signedIn: !!a?.access,
+      enabled: usable(a),
+      models: a?.models || [],
+      model: a?.model,
+      small: a?.small,
+      blocked,
+    };
+  } catch {
+    return { accounts: [], models: [], error: 'storage' };
+  }
+}
+const post = (route, fields) =>
+  fetch(`${AUTH}/api/accounts/oauth/${route}`, {
+    method: 'POST',
+    body: new URLSearchParams(fields),
+    redirect: 'error',
+    signal: AbortSignal.timeout(12e3),
+  });
+async function begin(redirect, id) {
+  const { host, accounts } = await update((db) => {
+    db.host ||= 'urn:uuid:' + crypto.randomUUID();
+    return db;
+  });
+  const a = accounts.find((x) => x.id === id);
+  attempt = { redirect, client: a?.client, state: random(), nonce: random(), verifier: random() };
+  return `${AUTH}/api/accounts/authorize?${new URLSearchParams({
+    ...(a ? { client_id: a.client } : { client_id: 'dynamic_agent_client', agent_name_hint: 'Kaiwa' }),
+    ...(a?.identity && { id_token_hint: a.identity }),
+    ...(a?.access && !usable(a) && { prompt: 'consent' }),
+    ext_agent_host_id: host,
+    response_type: 'code',
+    redirect_uri: redirect,
+    scope: 'openid profile email offline_access resource.invoke ' + PLAN,
+    resource: API,
+    state: attempt.state,
+    nonce: attempt.nonce,
+    code_challenge_method: 'S256',
+    code_challenge: crypto.createHash('sha256').update(attempt.verifier).digest('base64url'),
+  })}`;
+}
+async function finish(params) {
+  const mine = attempt;
+  if (!mine || params.get('state') !== mine.state) throw problem('state');
+  attempt = null;
+  if (params.has('error')) throw problem('declined');
+  const client = params.get('client_id') || mine.client;
+  if (!client || (mine.client && client !== mine.client)) throw problem('account');
+  const r = await post('token', {
+    grant_type: 'authorization_code',
+    client_id: client,
+    code: params.get('code'),
+    code_verifier: mine.verifier,
+    redirect_uri: mine.redirect,
+    resource: API,
+  });
+  if (!r.ok) throw problem('exchange');
+  const t = await r.json();
+  const { createRemoteJWKSet, jwtVerify } = await import('jose');
+  const { payload } = await jwtVerify(t.id_token, createRemoteJWKSet(new URL(AUTH + '/.well-known/jwks.json')), {
+    algorithms: ['RS256'],
+    issuer: AUTH,
+    audience: client,
+    requiredClaims: ['exp', 'sub'],
+  });
+  if (payload.nonce !== mine.nonce) throw problem('identity');
+  return update((db) => {
+    let a = db.accounts.find((x) => x.client === client);
+    if (a && a.subject !== payload.sub) throw problem('identity');
+    if (!a) db.accounts.push((a = { id: crypto.randomUUID(), client, subject: payload.sub }));
+    clear(a);
+    keep(a, t);
+    a.identity = t.id_token;
+    a.email = payload.email;
+    const enabled = usable(a),
+      welcome = enabled && !a.welcomed;
+    if (enabled) {
+      a.welcomed = true;
+      blocked = null;
     }
-  }
-  async function begin(redirect, id) {
-    const attemptId = ++generation;
-    const data = await db.update((d) => {
-      d.host ||= 'urn:uuid:' + crypto.randomUUID();
-      return d;
-    });
-    if (attemptId !== generation) throw problem('state');
-    const a = id && data.accounts.find((x) => x.id === id);
-    if (id && !a) throw problem('account');
-    const state = random(),
-      nonce = random(),
-      verifier = random();
-    pending = { state, nonce, verifier, redirect, account: a, until: Date.now() + 600000, attemptId };
-    const p = new URLSearchParams({
-      client_id: a?.client || REGISTER,
-      ...(a ? {} : { agent_name_hint: 'Kaiwa' }),
-      ...(a?.identity ? { id_token_hint: a.identity } : {}),
-      ...(a?.access && !a.scopes.includes(DIRECT) ? { prompt: 'consent' } : {}),
-      ext_agent_host_id: data.host,
-      response_type: 'code',
-      redirect_uri: redirect,
-      scope: SCOPES,
-      resource: RESOURCE,
-      state,
-      nonce,
-      code_challenge_method: 'S256',
-      code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
-    });
-    return ISSUER + '/api/accounts/authorize?' + p;
-  }
-  function tokens(a, t) {
-    if (!t.access_token || !(Number(t.expires_in) > 0) || t.token_type?.toLowerCase() !== 'bearer') throw problem('grant');
-    a.access = t.access_token;
-    a.refresh = t.refresh_token || a.refresh;
-    a.expires = Date.now() + Number(t.expires_in) * 1000;
-    if (typeof t.scope === 'string') a.scopes = t.scope.split(/\s+/);
-  }
-  function clear(a) {
-    delete a.access;
-    delete a.refresh;
-    delete a.identity;
-    delete a.expires;
-    a.scopes = [];
-  }
-  async function finish(params) {
-    const attempt = pending;
-    if (!attempt || attempt.until < Date.now() || params.get('state') !== attempt.state) throw problem('state');
-    pending = null;
-    if (params.has('error')) throw problem('declined');
-    const { account, redirect, nonce, verifier } = attempt;
-    const client = params.get('client_id') || account?.client,
-      code = params.get('code');
-    if (!code || !client || client === REGISTER || (account && client !== account.client)) throw problem('account');
-    const reply = await form('token', {
-      grant_type: 'authorization_code',
-      client_id: client,
-      code,
-      code_verifier: verifier,
-      redirect_uri: redirect,
-      resource: RESOURCE,
-    });
-    if (!reply.ok) throw problem('exchange');
-    const t = await reply.json();
-    const { createRemoteJWKSet, jwtVerify, customFetch } = await import('jose');
-    jwks ||= createRemoteJWKSet(new URL(ISSUER + '/.well-known/jwks.json'), { [customFetch]: request });
-    const { payload } = await jwtVerify(t.id_token, jwks, {
-      algorithms: ['RS256'],
-      issuer: ISSUER,
-      audience: client,
-      requiredClaims: ['exp', 'sub', 'nonce', 'iat'],
-    });
-    if (!payload.sub || payload.nonce !== nonce || (payload.azp && payload.azp !== client) || (account && account.subject !== payload.sub))
-      throw problem('identity');
-    return db.update((data) => {
-      if (attempt.attemptId !== generation || attempt.until < Date.now()) throw problem('state');
-      const existing = data.accounts.find((x) => x.client === client);
-      if (existing && existing.subject !== payload.sub) throw problem('identity');
-      const a = existing || { id: crypto.randomUUID(), client, subject: payload.sub };
-      clear(a);
-      tokens(a, t);
-      a.identity = t.id_token;
-      a.email = payload.email;
-      if (!existing) data.accounts.push(a);
-      data.active = a.id;
-      blocked.delete(a.id);
-      const enabled = a.scopes.includes(DIRECT),
-        welcome = enabled && !a.welcomed;
-      if (enabled) a.welcomed = true;
-      return { enabled, welcome, id: a.id };
-    });
-  }
-  async function access(id, stale) {
-    const a = current(db.read());
-    if (!a || a.id !== id || !a.access || !a.scopes.includes(DIRECT)) throw problem('signin');
-    const fresh = (x) => x.expires > Date.now() + 60000 && x.access !== stale;
+    if (enabled || !usable(current(db))) db.active = a.id;
+    return { enabled, welcome };
+  });
+}
+async function access(refused) {
+  const fresh = (a) => a.expires > Date.now() + 60e3 && a.access !== refused;
+  const now = current(read());
+  if (usable(now) && fresh(now)) return now.access;
+  const token = await update(async (db) => {
+    const a = current(db);
+    if (!usable(a)) return null;
     if (fresh(a)) return a.access;
-    const value = await db.update(async (data) => {
-      const x = current(data);
-      if (!x || x.id !== id || !x.access || !x.scopes.includes(DIRECT)) return;
-      if (fresh(x)) return x.access;
-      if (!x.refresh) {
-        clear(x);
-        return;
-      }
-      const r = await form('token', { grant_type: 'refresh_token', client_id: x.client, refresh_token: x.refresh, resource: RESOURCE });
-      const t = await r.json();
-      if (!r.ok) {
-        if (
-          [
-            'invalid_grant',
-            'invalid_refresh_token',
-            'token_expired',
-            'refresh_token_expired',
-            'refresh_token_invalidated',
-            'refresh_token_reused',
-          ].includes(t.error?.code || t.error)
-        ) {
-          clear(x);
-          return;
-        }
-        throw problem('refresh', r.status);
-      }
-      tokens(x, t);
-      if (x.scopes.includes(DIRECT)) return x.access;
-    });
-    if (!value) throw problem('signin');
-    return value;
-  }
-  const blocked = new Map();
-  async function api(id, route, options) {
-    if (blocked.has(id) && route === '/responses') throw problem(blocked.get(id), 429);
-    let token = await access(id);
-    const send = () =>
-      request(RESOURCE + route, { ...options, redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } });
-    let r = await send();
-    if (r.status === 401) {
-      await r.body?.cancel();
-      token = await access(id, token);
-      r = await send();
-    }
-    return r;
-  }
-  async function catalog(id) {
-    const r = await api(id, '/models', { signal: AbortSignal.timeout(12000) });
-    if (!r.ok) throw failure(id, r.status, (await r.json().catch(() => ({}))).error);
-    const { models } = await r.json();
-    const list = models.filter((m) => m.visibility === 'list' && m.slug).map((m) => ({ slug: m.slug, name: m.display_name || m.slug }));
-    if (!list.length) throw problem('catalog', 400);
-    await db.update((data) => {
-      const a = current(data);
-      if (!a || a.id !== id || !a.access) return;
-      const has = (name) => list.some((m) => m.slug === name);
-      a.models = list;
-      if (!has(a.model)) a.model = has('gpt-6.1-terra') ? 'gpt-6.1-terra' : list[0].slug;
-      if (!has(a.small)) a.small = has('gpt-6-luna') ? 'gpt-6-luna' : a.model;
-    });
-  }
-  function failure(id, status, error) {
-    const code = error?.code;
-    const reason =
-      code === 'subscription_sharing_usage_limit_exceeded' || status === 429
-        ? 'planLimit'
-        : code === 'subscription_sharing_user_not_eligible' || status === 403
-          ? 'ineligible'
-          : status === 401
-            ? 'signin'
-            : status === 400
-              ? 'model'
-              : 'unavailable';
-    if (reason === 'planLimit' || reason === 'ineligible') blocked.set(id, reason);
-    return problem(reason, status || 500);
-  }
-  async function choose(id, key, slug) {
-    await db.update((data) => {
-      const a = current(data);
-      if (!a || a.id !== id || !['model', 'small'].includes(key) || !a.models.some((m) => m.slug === slug)) throw problem('model', 400);
-      a[key] = slug;
-    });
-  }
-  async function signOut(id) {
-    generation++;
-    pending = null;
-    return db.update(async (data) => {
-      const a = current(data);
-      if (!a || a.id !== id) throw problem('account');
-      let revoked = !a.refresh;
-      for (let i = 0; !revoked && i < 2; i++) {
-        if (i) await new Promise((done) => setTimeout(done, 500));
-        const r = await form('revoke', { client_id: a.client, token: a.refresh, token_type_hint: 'refresh_token' }).catch(() => null);
-        revoked = r?.status === 200;
-        if (r && r.status < 500) break;
-      }
-      clear(a);
-      blocked.delete(id);
-      return revoked;
-    });
-  }
-  return {
-    view,
-    begin,
-    finish,
-    signOut,
-    catalog,
-    choose,
-    api,
-    failure,
-    blocked,
-    cancel: () => {
-      generation++;
-      pending = null;
-    },
-  };
+    const r = await post('token', { grant_type: 'refresh_token', client_id: a.client, refresh_token: a.refresh, resource: API }),
+      t = await r.json().catch(() => ({}));
+    if (r.ok) keep(a, t);
+    else if (ENDED.has(t.error?.code || t.error)) clear(a);
+    else throw problem('fail', r.status);
+    return usable(a) && a.access;
+  });
+  if (!token) throw problem('signin');
+  return token;
 }
-
-const directory = process.env.KAIWA_DATA || path.join(require('./root.cjs'), 'data');
-module.exports = { session, ...session(directory) };
+function failure(error, status) {
+  const code = error?.code;
+  if (status === 429 || code === 'subscription_sharing_usage_limit_exceeded') blocked = 'planLimit';
+  else if (status === 403 || code === 'subscription_sharing_user_not_eligible') blocked = 'ineligible';
+  return Object.assign(Error(code), { reason: blocked, status: status || 500 });
+}
+async function request(route, options) {
+  if (blocked) throw problem(blocked);
+  const send = (token) => fetch(API + route, { ...options, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token } });
+  const token = await access();
+  let r = await send(token);
+  if (r.status === 401) r = await send(await access(token));
+  if (!r.ok) throw failure((await r.json().catch(() => ({}))).error, r.status);
+  return r;
+}
+async function loadModels() {
+  blocked = null;
+  const { active } = read(),
+    { models } = await (await request('/models', { signal: AbortSignal.timeout(12e3) })).json();
+  const list = models.filter((m) => m.visibility === 'list').map((m) => ({ slug: m.slug, name: m.display_name || m.slug })),
+    first = (...slugs) => slugs.find((s) => list.some((m) => m.slug === s));
+  await update((db) => {
+    const a = db.accounts.find((x) => x.id === active);
+    a.models = list;
+    a.model = first(a.model, 'gpt-6.1-terra', list[0].slug);
+    a.small = first(a.small, 'gpt-6-luna', a.model);
+  });
+}
+const choose = (wanted) =>
+  update((db) => {
+    const a = current(db);
+    for (const k of ['model', 'small']) if (a.models.some((m) => m.slug === wanted[k])) a[k] = wanted[k];
+  });
+const signOut = () =>
+  update(async (db) => {
+    const a = current(db),
+      revoke = () =>
+        post('revoke', { client_id: a.client, token: a.refresh, token_type_hint: 'refresh_token' }).then(
+          (r) => r.ok,
+          () => false,
+        );
+    const revoked = (await revoke()) || (await new Promise((r) => setTimeout(r, 500)).then(revoke));
+    clear(a);
+    blocked = null;
+    return revoked;
+  });
+module.exports = { view, begin, finish, request, failure, loadModels, choose, signOut };

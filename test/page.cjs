@@ -188,76 +188,21 @@ process.on('exit', () => {
       `(async()=>{const w=documentPictureInPicture?.window;w?.close();await new Promise(r=>setTimeout(r,1200));const c=document.querySelector('canvas');return c?'canvas home '+c.width+'x'+c.height:'canvas lost'})()`,
     ),
   );
-  // A fresh server profile must open directly to plan sign-in, without an API key or an external request.
-  const planPort = P + 3,
-    origin = 'http://127.0.0.1:' + planPort;
-  const profile = path.join(DATA, 'plan');
-  fs.mkdirSync(profile);
-  fs.writeFileSync(path.join(profile, 'services.json'), JSON.stringify({ brain: { id: 'openai' }, voice: { id: 'browser' } }));
-  const planServer = spawn(process.execPath, [path.join(__dirname, '../src/server.cjs')], {
-    env: {
-      ...process.env,
-      KAIWA_DATA: profile,
-      OPENAI_API_KEY: '',
-      KAIWA_CLAUDE: '',
-      KAIWA_PORT: planPort,
-      KAIWA_DRY: '1',
-      KAIWA_ANKI: 'http://127.0.0.1:9',
-    },
-    stdio: ['ignore', 'pipe', 'ignore'],
-    windowsHide: true,
-  });
-  process.on('exit', () => planServer.kill());
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(Error('Test server failed to start')), 10000);
-    planServer.stdout.on('data', (data) => {
-      if (data.toString().includes(origin)) {
-        clearTimeout(timeout);
-        resolve();
-      }
-    });
-  });
-  await cmd('Page.navigate', { url: origin });
-  let shown = false;
-  for (let i = 0; i < 70 && !shown; i++) {
-    await wait(200);
-    shown =
-      (await js(`(() => {
-      const b=document.querySelector('.plan-login');
-      return !!b?.offsetWidth &&
-        b.textContent==='Continue with ChatGPT' && b.form.action===location.origin+'/auth/start' && b.form.method==='post';
-    })()`)) === true;
-  }
-  if (!shown) throw Error('ChatGPT sign-in button missing');
-  const separate = await js(`(() => {
-    const q = selector => document.querySelector('.brain-connection '+selector);
-    const tab = id => q('button[value="'+id+'"]').click();
-    const subscription = () => !!q('.plan-login') && !!q('option[value=chatgpt]') && !q('input[type=password]') && !q('option[value=openai]');
-    if(!subscription()) return false;
-    tab('api');
-    if(!q('input[type=password]') || q('.plan-login') || q('option[value=chatgpt]') || q('select').value!=='openai') return false;
-    tab('server');
-    if(!q('option[value=ollama]') || q('option[value=openai]') || q('.plan-login')) return false;
-    tab('subscription');
-    return subscription();
+  const plan = await js(`(async()=>{
+    const q=(x)=>document.querySelector(x),w=(m)=>new Promise(r=>setTimeout(r,m)),list=()=>q('#set select:has(option[value=chatgpt])');
+    if(q('#set').hidden)q('#bSet').click();
+    [...document.querySelectorAll('.tabs button')].at(-1).click();
+    const before=list().value;
+    list().value='chatgpt';
+    list().dispatchEvent(new Event('change'));
+    await w(300);
+    const form=q('.plan form'),shown=form?.offsetWidth>0&&form.method+' '+new URL(form.action).pathname+' '+form.textContent;
+    list().value=before;
+    list().dispatchEvent(new Event('change'));
+    return [shown,!q('.plan')].join(' | ');
   })()`);
-  if (separate !== true) throw Error('Subscription, API and server controls should be separate');
-  const start = await fetch(origin + '/auth/start', { method: 'POST', headers: { origin }, redirect: 'manual' });
-  if (start.status !== 303) throw Error('ChatGPT sign-in redirect missing');
-  const auth = new URL(start.headers.get('location'));
-  if (auth.origin !== 'https://auth.openai.com' || auth.searchParams.get('redirect_uri') !== origin + '/auth/callback')
-    throw Error('Invalid sign-in redirect');
-  const declined = await fetch(origin + '/auth/callback?error=access_denied&state=' + auth.searchParams.get('state'));
-  if (declined.status !== 400 || !(await declined.text()).includes('cancelled')) throw Error('Cancelled consent not handled');
-  const selected = await js(`(async()=>{
-    const ai=document.querySelector('#set select:has(option[value="chatgpt"])');
-    ai.value='chatgpt';
-    ai.dispatchEvent(new Event('change'));
-    for(let i=0;i<40 && document.querySelector('.brain-connection .plan b');i++) await new Promise(done=>setTimeout(done,100));
-    return !!document.querySelector('.plan-login')?.offsetWidth && !document.querySelector('#set input[type=password]');
-  })()`);
-  if (selected !== true) throw Error('Could not switch from API key to ChatGPT plan');
-  console.log('ChatGPT settings, redirect and cancellation passed');
+  console.log('ChatGPT plan:', plan);
+  if (plan !== 'post /auth/start Continue with ChatGPT | true' || fs.existsSync(DATA + '/services.json')) process.exit(1);
   console.log('errors:', errs.length ? errs : 'none');
   process.exit(0);
 })();

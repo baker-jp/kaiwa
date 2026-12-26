@@ -1,203 +1,289 @@
 'use strict';
-// Exercise the real OAuth and Responses code with a temporary profile, a local test issuer and no network.
+// The whole server with a pretend OpenAI: sign-in, consent, talking on a ChatGPT plan, limits, sign-out. node test/chatgpt.cjs
 const assert = require('node:assert/strict'),
   crypto = require('node:crypto'),
   fs = require('node:fs'),
+  net = require('node:net'),
+  os = require('node:os'),
   path = require('node:path'),
-  os = require('node:os');
-const dir = (process.env.KAIWA_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'kaiwa-plan-')));
-delete process.env.KAIWA_CLAUDE;
-delete process.env.OPENAI_API_KEY;
-async function main() {
-  const { SignJWT, generateKeyPair, exportJWK } = await import('jose');
-  const { publicKey, privateKey } = await generateKeyPair('RS256');
-  const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256' };
-  const issuer = 'https://auth.openai.com',
-    client = 'test-client',
-    api = 'https://api.openai.com/v1';
-  const callback = 'http://127.0.0.1:47800/auth/callback';
-  let auth,
-    refreshes = 0,
-    revoked = false,
-    grant = true,
-    badNonce = false,
-    mode = 'ok',
-    body,
-    calls = 0;
-  global.fetch = async (url, opts) => {
-    url = String(url);
-    if (url === issuer + '/.well-known/jwks.json') return Response.json({ keys: [jwk] });
-    if (url === issuer + '/api/accounts/oauth/token') {
-      const p = opts.body;
-      assert.equal(p.get('client_id'), client);
-      assert.equal(p.get('resource'), api);
-      if (p.get('grant_type') === 'refresh_token') {
-        assert.equal(p.get('refresh_token'), 'test-renew');
-        refreshes++;
-        return Response.json({ token_type: 'Bearer', expires_in: 3600, access_token: 'test-rotated', refresh_token: 'test-new' });
-      }
-      assert.equal(p.get('redirect_uri'), callback);
-      assert.equal(auth.get('code_challenge'), crypto.createHash('sha256').update(p.get('code_verifier')).digest('base64url'));
-      const token = await new SignJWT({ nonce: badNonce ? 'wrong' : auth.get('nonce'), email: 'test@example.invalid' })
-        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
-        .setIssuer(issuer)
-        .setSubject('tester')
-        .setAudience(client)
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(privateKey);
-      return Response.json({
-        token_type: 'Bearer',
-        access_token: 'test-access',
-        refresh_token: 'test-renew',
-        expires_in: 20,
-        id_token: token,
-        scope: grant ? auth.get('scope') : 'openid',
-      });
+  WS = require('ws');
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-')),
+  FILE = path.join(DATA, 'chatgpt.session'),
+  AUTH = 'https://auth.openai.com',
+  API = 'https://api.openai.com/v1';
+fs.writeFileSync(path.join(DATA, 'services.json'), JSON.stringify({ brain: { id: 'openrouter' }, voice: { id: 'browser' } }));
+Object.assign(process.env, { KAIWA_DATA: DATA, KAIWA_KEEP: '1', KAIWA_DRY: '1', KAIWA_TRACE: '1', KAIWA_ANKI: 'http://127.0.0.1:9' });
+for (const k of ['KAIWA_CLAUDE', 'OPENROUTER_API_KEY']) process.env[k] = '';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  until = async (what, f) => {
+    for (let i = 0; i < 100; i++) {
+      const x = await f();
+      if (x) return x;
+      await wait(50);
     }
-    if (url === issuer + '/api/accounts/oauth/revoke') {
-      assert.equal(opts.body.get('token'), 'test-new');
-      revoked = true;
-      return new Response('');
+    throw Error('never happened: ' + what);
+  },
+  real = fetch,
+  printed = [],
+  print = console.log;
+console.log = (...a) => printed.push(a.join(' '));
+
+// Every token starts with "secret", so one search finds a leak.
+const openai = { grant: true, nonce: null, key: null, client: 'app-1', life: 3600, answer: 'ok', valid: null, refresh: 'ok', revoke: 200 },
+  seen = { talks: [], refreshes: 0, revoked: [] };
+let n = 0,
+  asked;
+async function pretend(url, o = {}) {
+  url = String(url);
+  if (url.startsWith('http://127.0.0.1')) return real(url, o);
+  if (url === AUTH + '/.well-known/jwks.json') return Response.json({ keys: [openai.jwk] });
+  if (url === AUTH + '/api/accounts/oauth/token') {
+    const p = o.body,
+      t = { token_type: 'Bearer', expires_in: openai.life, access_token: 'secret-access-' + ++n, refresh_token: 'secret-refresh-' + n };
+    assert.equal(p.get('resource'), API);
+    assert.equal(p.get('client_id'), openai.client);
+    if (p.get('grant_type') === 'refresh_token') {
+      seen.refreshes++;
+      await wait(50);
+      if (openai.refresh !== 'ok') return Response.json({ error: openai.refresh }, { status: openai.refresh === 'busy' ? 503 : 400 });
+      openai.life = 3600;
+      openai.valid = t.access_token;
+      return Response.json(t);
     }
-    assert.equal(opts.headers.Authorization, 'Bearer test-rotated');
-    if (url === api + '/models')
-      return Response.json({
-        models: [
-          { visibility: 'hide', slug: 'private' },
-          { visibility: 'list', slug: 'talk', display_name: 'Test model' },
-          { visibility: 'list', slug: 'gpt-6-luna' },
-        ],
-      });
-    assert.equal(url, api + '/responses');
-    calls++;
-    body = JSON.parse(opts.body);
-    if (mode === 'cancel') return new Promise((resolve, reject) => opts.signal.addEventListener('abort', () => reject(Error('cancelled'))));
-    const events = [
-      { type: 'response.output_text.delta', delta: 'happy|そう' },
+    assert.equal(p.get('redirect_uri'), asked.get('redirect_uri'));
+    assert.equal(crypto.createHash('sha256').update(p.get('code_verifier')).digest('base64url'), asked.get('code_challenge'));
+    openai.valid = t.access_token;
+    const { SignJWT } = await import('jose');
+    t.id_token = await new SignJWT({ nonce: openai.nonce || asked.get('nonce'), email: openai.client + '@example.invalid' })
+      .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+      .setIssuer(AUTH)
+      .setSubject('someone')
+      .setAudience(openai.client)
+      .setExpirationTime('5m')
+      .sign(openai.key || openai.privateKey);
+    return Response.json({ ...t, scope: openai.grant ? asked.get('scope') : 'openid profile email offline_access' });
+  }
+  if (url === AUTH + '/api/accounts/oauth/revoke') {
+    seen.revoked.push(o.body.get('token'));
+    return new Response('', { status: openai.revoke });
+  }
+  if (o.headers.authorization !== 'Bearer ' + openai.valid) return Response.json({ detail: 'no' }, { status: 401 });
+  if (url === API + '/models')
+    return Response.json({
+      models: [
+        { visibility: 'hide', slug: 'private', display_name: 'Private' },
+        { visibility: 'list', slug: 'talk', display_name: 'Talker' },
+        { visibility: 'list', slug: 'gpt-6-luna', display_name: 'Luna' },
+      ],
+    });
+  assert.equal(url, API + '/responses');
+  seen.talks.push(JSON.parse(o.body));
+  const say = [{ type: 'response.output_text.delta', delta: 'happy|そう' }];
+  if (openai.answer === 'ok')
+    say.push(
       { type: 'response.output_text.delta', delta: 'だね。' },
-    ];
-    if (mode === 'ok')
-      events.push({
-        type: 'response.completed',
-        response: { usage: { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: 80 } } },
-      });
-    if (mode === 'limit') events.push({ type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } });
-    const bytes = Buffer.from(events.map((e) => 'data: ' + JSON.stringify(e) + '\r\n\r\n').join(''));
-    return new Response(
-      new ReadableStream({
-        start(c) {
-          for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.subarray(i, i + 7));
-          c.close();
-        },
-      }),
+      { type: 'response.completed', response: { usage: { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: 80 } } } },
     );
-  };
-  const session = require('../src/chatgpt-session.cjs'),
-    S = require('../src/services.cjs'),
-    B = require('../src/brain.cjs');
-  S.set('brain', { id: 'chatgpt' });
-  assert.equal(S.missing(), 'signin');
-  const start = async (id) => {
-    const url = new URL(await session.begin(callback, id));
-    assert.equal(url.origin + url.pathname, issuer + '/api/accounts/authorize');
-    auth = url.searchParams;
-    assert.equal(auth.get('client_id'), id ? client : 'dynamic_agent_client');
-    assert.equal(auth.get('agent_name_hint'), id ? null : 'Kaiwa');
-    assert.equal(auth.get('code_challenge_method'), 'S256');
-    return new URLSearchParams({ state: auth.get('state'), code: 'test-code', ...(id ? {} : { client_id: client }) });
-  };
-  const initial = await start(),
-    host = auth.get('ext_agent_host_id');
+  if (openai.answer === 'limit') say.push({ type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } });
+  const bytes = Buffer.from(say.map((e) => `event: ${e.type}\r\ndata: ${JSON.stringify(e)}\r\n\r\n`).join(''));
+  return new Response(
+    new ReadableStream({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.subarray(i, i + 7));
+        if (openai.answer !== 'slow') c.close();
+        o.signal.addEventListener('abort', () => c.error(Error('aborted')));
+      },
+    }),
+  );
+}
+
+async function main() {
+  const { generateKeyPair, exportJWK } = await import('jose'),
+    { publicKey, privateKey } = await generateKeyPair('RS256');
+  Object.assign(openai, { privateKey, jwk: { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256' } });
+  global.fetch = pretend;
+  const port = await new Promise((r) => {
+      const s = net.createServer().listen(0, '127.0.0.1', () => {
+        const p = s.address().port;
+        s.close(() => r(p));
+      });
+    }),
+    origin = 'http://127.0.0.1:' + port,
+    got = [];
+  process.env.KAIWA_PORT = port;
+  require('../src/server.cjs');
+  const B = require('../src/brain.cjs'),
+    PLAN = require('../src/chatgpt-session.cjs');
+  let page;
+  const openPage = () =>
+      until('the page opens', async () => {
+        page = new WS(origin.replace('http', 'ws'), { origin });
+        page.on('message', (d) => got.push(String(d)));
+        return new Promise((r) => page.on('open', () => r(true)).on('error', () => r(false)));
+      }),
+    all = (t) => got.map((x) => JSON.parse(x)).filter((m) => m.t === t),
+    send = (m) => page.send(JSON.stringify(m)),
+    act = async (action, more) => {
+      const n = all('status').length;
+      send({ t: 'plan', action, ...more });
+      await until(action, () => all('status').length > n);
+    },
+    using = () => JSON.parse(fs.readFileSync(path.join(DATA, 'services.json'), 'utf8')).brain.id,
+    start = (account = '', o = {}) =>
+      real(origin + '/auth/start?account=' + account, { method: 'POST', redirect: 'manual', headers: { origin }, ...o }),
+    comeBack = async (p) => {
+      const text = await (await real(origin + '/auth/callback?' + new URLSearchParams(p))).text();
+      got.push(JSON.stringify(text));
+      return text;
+    },
+    signIn = async (account) => {
+      asked = new URL((await start(account)).headers.get('location')).searchParams;
+      return comeBack({ state: asked.get('state'), code: 'x', ...(account ? {} : { client_id: openai.client }) });
+    },
+    text = [{ type: 'text', text: 'そう？' }],
+    ask = (role = 'sonnet') => B.line('SYSTEM', role).send(text);
+  await openPage();
+
+  // Only Kaiwa's own page can start a sign-in.
+  for (const o of [{ method: 'GET' }, { headers: {} }, { headers: { origin: 'https://example.com' } }])
+    assert.equal((await start('', o)).status, 403);
+  const r = await start(),
+    to = new URL(r.headers.get('location'));
+  assert.equal(r.status, 303);
+  assert.equal(to.origin + to.pathname, AUTH + '/api/accounts/authorize');
+  asked = to.searchParams;
+  const host = asked.get('ext_agent_host_id');
   assert.match(host, /^urn:uuid:/);
-  await assert.rejects(session.finish(new URLSearchParams({ state: 'different' })), { reason: 'state' });
-  initial.set('error', 'access_denied');
-  await assert.rejects(session.finish(initial), { reason: 'declined' });
-  badNonce = true;
-  await assert.rejects(session.finish(await start()), { reason: 'identity' });
-  badNonce = false;
-  grant = false;
-  const { id } = await session.finish(await start());
-  assert.ok(session.view().signedIn && !session.view().enabled);
-  await assert.rejects(session.catalog(id), { reason: 'signin' });
-  grant = true;
-  const p = await start(id);
-  assert.equal(auth.get('ext_agent_host_id'), host);
-  assert.equal(auth.get('prompt'), 'consent');
-  assert.ok((await session.finish(p)).welcome);
-  await assert.rejects(session.finish(p), { reason: 'state' });
-  await Promise.all([session.catalog(id), session.session(dir).catalog(id)]);
-  assert.equal(refreshes, 1);
-  assert.equal(S.missing(), null);
-  assert.equal(S.view().brain.plan.models.length, 2);
-  assert.doesNotMatch(JSON.stringify(S.view()), /test-(access|renew|rotated|new|client)|id_token/);
-  const text = [{ type: 'text', text: 'そう？' }],
-    parts = [],
-    line = B.line('system', 'sonnet');
-  const result = await line.send(text, (t) => parts.push(t));
+  assert.equal(asked.get('client_id'), 'dynamic_agent_client');
+  assert.equal(asked.get('agent_name_hint'), 'Kaiwa');
+  assert.equal(asked.get('code_challenge_method'), 'S256');
+  assert.equal(asked.get('redirect_uri'), origin + '/auth/callback');
+
+  // Until the plan is allowed, the AI in use stays.
+  assert.match(await comeBack({ state: 'other', code: 'x', client_id: 'app-1' }), /did not finish/);
+  assert.match(await comeBack({ state: asked.get('state'), error: 'access_denied' }), /Nothing has changed/);
+  assert.match(await comeBack({ state: asked.get('state'), code: 'x', client_id: 'app-1' }), /did not finish/);
+  openai.nonce = 'other';
+  assert.match(await signIn(), /did not finish/);
+  openai.nonce = null;
+  openai.key = (await generateKeyPair('RS256')).privateKey;
+  assert.match(await signIn(), /did not finish/);
+  openai.key = null;
+  assert.equal(PLAN.view().accounts.length, 0);
+  openai.grant = false;
+  assert.match(await signIn(), /See the Kaiwa settings/);
+  assert.equal(using(), 'openrouter');
+  assert.equal(all('error').at(-1).why, 'permission');
+
+  openai.grant = true;
+  const [first] = PLAN.view().accounts;
+  assert.match(await signIn(first.id), /is connected/);
+  assert.equal(asked.get('prompt'), 'consent');
+  assert.equal(asked.get('client_id'), 'app-1');
+  assert.equal(asked.get('ext_agent_host_id'), host);
+  assert.equal(using(), 'chatgpt');
+  const { model, small, models } = PLAN.view();
+  assert.deepEqual([model, small, models.length], ['talk', 'gpt-6-luna', 2]);
+  if (process.platform === 'win32') assert.doesNotMatch(fs.readFileSync(FILE, 'utf8'), /secret/);
+  else assert.equal(fs.statSync(FILE).mode & 0o777, 0o600);
+
+  // Opening the page uses nothing. Talking does.
+  page.close();
+  await openPage();
+  await wait(1500);
+  assert.equal(seen.talks.length, 0);
+  send({ t: 'text', text: '今日は寒かったね。' });
+  await until('her answer', () => all('her').at(-1)?.ja === 'そうだね。');
+  const { store, stream } = seen.talks[0];
+  assert.deepEqual([store, stream], [false, true]);
+  const line = B.line('SYSTEM', 'sonnet'),
+    parts = [];
+  assert.equal((await line.send(text, (t) => parts.push(t))).total, 110);
   assert.deepEqual(parts, ['happy|そう', 'happy|そうだね。']);
-  assert.equal(result.total, 110);
-  assert.equal(body.model, 'talk');
-  assert.equal(body.instructions, 'system');
-  assert.equal(body.store, false);
-  assert.equal(body.stream, true);
   await line.send([{ type: 'image', source: { media_type: 'image/jpeg', data: 'AAAA' } }]);
+  const { instructions, input } = seen.talks.at(-1);
+  assert.equal(instructions, 'SYSTEM');
   assert.deepEqual(
-    body.input.map((m) => m.role),
+    input.map((m) => m.role),
     ['user', 'assistant', 'user'],
   );
-  assert.equal(body.input[2].content[0].type, 'input_image');
-  await B.line('system', 'haiku').send(text);
-  assert.equal(body.model, 'gpt-6-luna');
-  mode = 'cancel';
-  const delayed = line.send(text);
-  setTimeout(() => line.cancel(), 30);
-  assert.equal((await delayed).why, 'cut');
-  mode = 'incomplete';
-  assert.equal((await line.send(text)).ok, false);
-  mode = 'limit';
-  assert.equal((await B.line('system', 'sonnet').send(text)).why, 'planLimit');
-  const n = calls;
-  assert.equal((await B.line('system', 'sonnet').send(text)).why, 'planLimit');
-  assert.equal(calls, n);
-  assert.ok(await session.signOut(id));
-  assert.ok(revoked);
-  assert.equal(S.missing(), 'signin');
-  assert.equal(session.session(dir).view().signedIn, false);
-  const again = await start(id);
-  assert.equal(auth.has('id_token_hint'), false);
-  again.set('client_id', 'other');
-  await assert.rejects(session.finish(again), { reason: 'account' });
-  // The existing OpenAI setup switches only after an approved, validated callback.
-  S.set('brain', { id: 'openai' });
-  const web = require('../src/chatgpt-web.cjs');
-  const origin = new URL(callback).origin;
-  const req = { method: 'POST', headers: { origin, host: new URL(callback).host } };
-  const res = {
-    setHeader() {},
-    writeHead(status, headers) {
-      this.status = status;
-      this.location = headers.Location;
-    },
-    end() {},
-  };
-  await web.handle(req, res, new URL('/auth/start', origin), 47800, () => {});
-  assert.equal(res.status, 303);
-  auth = new URL(res.location).searchParams;
-  assert.equal(auth.get('client_id'), client);
-  assert.equal(S.of('brain').id, 'openai');
-  let notice;
-  await web.handle({ ...req, method: 'GET' }, res, new URL(callback + '?code=test&state=' + auth.get('state')), 47800, (note, welcome) => {
-    notice = { note, welcome };
-  });
-  assert.deepEqual(notice, { note: 'connected', welcome: false });
-  assert.equal(S.of('brain').id, 'chatgpt');
-  assert.equal(S.missing(), null);
-  console.log('ChatGPT sign-in, consent, refresh, streaming, images, cancellation, limits and sign-out passed');
+  assert.equal(input[2].content[0].image_url, 'data:image/jpeg;base64,AAAA');
+  await ask('haiku');
+  assert.equal(seen.talks.at(-1).model, 'gpt-6-luna');
+  await act('choose', { model: 'gpt-6-luna', small: 'not in the list' });
+  assert.deepEqual([PLAN.view().model, PLAN.view().small], ['gpt-6-luna', 'gpt-6-luna']);
+  openai.answer = 'slow';
+  setTimeout(() => line.cancel(), 50);
+  assert.equal((await line.send(text)).why, 'cut');
+  openai.answer = 'broken off';
+  assert.equal((await ask()).why, 'fail');
+  openai.answer = 'ok';
+
+  // Two programs with the same expired token renew it once.
+  delete require.cache[require.resolve('../src/chatgpt-session.cjs')];
+  const second = require('../src/chatgpt-session.cjs');
+  openai.valid = null;
+  await Promise.all([PLAN.request('/models'), second.request('/models')]);
+  assert.equal(seen.refreshes, 1);
+  openai.valid = null;
+  openai.refresh = 'busy';
+  assert.equal((await ask()).why, 'fail');
+  assert.ok(PLAN.view().enabled, 'a passing failure must not sign out');
+  openai.refresh = 'invalid_grant';
+  assert.equal((await ask()).why, 'signin');
+  assert.ok(!PLAN.view().signedIn);
+  openai.refresh = 'ok';
+  openai.life = 20;
+  await signIn(first.id);
+  assert.equal(seen.refreshes, 4, 'a token about to expire is renewed before use');
+  assert.equal(all('welcome').length, 1);
+
+  // At the limit nothing more is sent, by any AI, until the user asks.
+  openai.answer = 'limit';
+  send({ t: 'text', text: '元気？' });
+  await until('the limit', () => all('error').at(-1).why === 'planLimit');
+  const talks = seen.talks.length;
+  assert.equal((await ask()).why, 'planLimit');
+  assert.deepEqual([seen.talks.length, using(), all('status').at(-1).missing], [talks, 'chatgpt', 'planLimit']);
+  openai.answer = 'ok';
+  await act('reload');
+  assert.ok((await ask()).ok);
+
+  // A second account takes over only when its plan is allowed.
+  openai.client = 'app-2';
+  openai.grant = false;
+  const token = openai.valid;
+  await signIn();
+  assert.equal(PLAN.view().active, first.id);
+  openai.valid = token;
+  assert.ok((await ask()).ok);
+  openai.grant = true;
+  await signIn();
+  assert.equal(PLAN.view().accounts.length, 2);
+  assert.notEqual(PLAN.view().active, first.id);
+  asked = new URL((await start(first.id)).headers.get('location')).searchParams;
+  assert.match(await comeBack({ state: asked.get('state'), code: 'x', client_id: 'app-2' }), /did not finish/);
+
+  await act('signout');
+  assert.match(seen.revoked[0], /^secret-refresh/);
+  assert.deepEqual([PLAN.view().signedIn, all('status').at(-1).missing], [false, 'signin']);
+  asked = new URL((await start(PLAN.view().active)).headers.get('location')).searchParams;
+  assert.equal(asked.has('id_token_hint'), false);
+  await signIn();
+  openai.revoke = 503;
+  await act('signout');
+  assert.equal(all('error').at(-1).why, 'localOnly');
+  assert.equal(PLAN.view().signedIn, false);
+
+  assert.doesNotMatch(got.join('\n') + printed.join('\n'), /secret|eyJ/, 'a token reached the page or the log');
+  print('sign-in, consent, talking, renewal, limit, accounts and sign-out ok');
 }
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exitCode = 1;
-  })
-  .finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+main().then(
+  () => process.exit(0),
+  (e) => {
+    print(e);
+    process.exit(1);
+  },
+);
+process.on('exit', () => fs.rmSync(DATA, { recursive: true, force: true }));

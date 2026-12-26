@@ -2,7 +2,8 @@
 // Which AI, speech recognition and voice are used. Choices are in data/services.json, API keys in data/keys.json (or .env). Keys are never sent to the page.
 const fs = require('fs'),
   path = require('path'),
-  ROOT = require('./root.cjs');
+  ROOT = require('./root.cjs'),
+  plan = require('./chatgpt-session.cjs');
 const DATA = process.env.KAIWA_DATA || path.join(ROOT, 'data');
 const OPENAI = 'https://api.openai.com/v1',
   GROQ = 'https://api.groq.com/openai/v1';
@@ -72,11 +73,11 @@ function of(group) {
     id = process.env.KAIWA_CLAUDE && group === 'brain' ? 'claude' : LIST[group][g.id] ? g.id : FIRST[group],
     base = LIST[group][id],
     own = g[id] || {};
-  const v = (k) => own[k] || base[k] || '';
   if (id === 'chatgpt') {
-    const plan = require('./chatgpt-session.cjs').view();
-    return { id, name: base.name, model: plan.model || '', small: plan.small || '', plan };
+    const { model = '', small = '' } = plan.view();
+    return { id, name: base.name, model, small };
   }
+  const v = (k) => own[k] || base[k] || '';
   return {
     id,
     name: base.name,
@@ -94,9 +95,8 @@ function missing() {
     b = LIST.brain[s.id];
   if (s.id === 'claude') return null;
   if (s.id === 'chatgpt') {
-    if (!s.plan.enabled) return 'signin';
-    if (s.plan.blocked) return s.plan.blocked;
-    return s.model && s.small ? null : 'catalog';
+    const { enabled, blocked } = plan.view();
+    return enabled ? blocked || (s.model ? null : 'catalog') : 'signin';
   }
   if (!b.keyless && !s.key) return 'key';
   if (s.id !== 'anthropic' && !s.url) return 'url';
@@ -132,9 +132,8 @@ function view() {
           keyless: !!b.keyless,
           ownUrl: !!b.ownUrl,
           fixed: !!b.fixed,
-          list: Object.entries(LIST[g])
-            .filter(([id]) => id !== 'claude' || s.id === 'claude' || require('./brain.cjs').locate())
-            .map(([id, x]) => [id, x.name]),
+          list: Object.entries(LIST[g]).map(([id, x]) => [id, x.name]),
+          ...(g === 'brain' && { plan: plan.view() }),
         },
       ];
     }),
@@ -143,8 +142,7 @@ function view() {
 async function models() {
   // names to choose from; an empty list only means that you have to type the name
   const s = of('brain');
-  if (s.id === 'chatgpt') return [];
-  if (s.id === 'claude' || (!s.key && !LIST.brain[s.id].keyless)) return [];
+  if (LIST.brain[s.id].fixed || (!s.key && !LIST.brain[s.id].keyless)) return [];
   if (s.id === 'anthropic') {
     const l = [];
     for await (const m of new (require('@anthropic-ai/sdk'))({ apiKey: s.key }).models.list()) l.push(m.id);
