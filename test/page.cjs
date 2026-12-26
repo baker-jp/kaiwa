@@ -213,10 +213,22 @@ process.on('exit', () => {
     const q=(x)=>document.querySelector(x),w=(m)=>new Promise(r=>setTimeout(r,m)),list=q('#set select:has(option[value=chatgpt])'),asked=[];
     list.value='chatgpt';
     list.dispatchEvent(new Event('change'));
-    await w(300);
+    const until=async(selector)=>{
+      for(let i=0;i<100;i++){
+        if(q(selector))return true;
+        await w(100);
+      }
+      throw Error('Timed out waiting for '+selector);
+    };
     await fetch('/auth/start',{method:'POST'});
-    await w(500);
-    const press=async(yes)=>{window.confirm=(t)=>(asked.push(t),yes);q('.plan button').click();await w(500);return !!q('.plan form')};
+    await until('.plan [role=alert]');
+    const press=async(yes)=>{
+      window.confirm=(t)=>(asked.push(t),yes);
+      q('.plan button').click();
+      // Windows may take several seconds to check the saved file and the user's encryption key.
+      if(yes) await until('.plan form');
+      return !!q('.plan form');
+    };
     return [q('.plan').textContent.includes('Forget saved sign-in'),await press(false),await press(true),asked.length].join(' | ');
   })()`);
   console.log('forget saved sign-in:', forget);
