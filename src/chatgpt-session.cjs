@@ -19,6 +19,11 @@ const ENDED = new Set([
   'refresh_token_invalidated',
   'refresh_token_reused',
 ]);
+const PAUSES = {
+    subscription_sharing_usage_limit_exceeded: 'planLimit',
+    subscription_sharing_user_not_eligible: 'ineligible',
+  },
+  PASSING = { 403: 'refused', 429: 'busy', 503: 'busy' };
 const random = () => crypto.randomBytes(32).toString('base64url'),
   problem = (reason, status) => Object.assign(Error(reason), { reason, status });
 
@@ -200,10 +205,10 @@ async function access(refused) {
   return token;
 }
 function failure(error, status) {
-  const code = error?.code;
-  if (status === 429 || code === 'subscription_sharing_usage_limit_exceeded') blocked = 'planLimit';
-  else if (status === 403 || code === 'subscription_sharing_user_not_eligible') blocked = 'ineligible';
-  return Object.assign(Error(code), { reason: blocked, status: status || 500 });
+  const code = error?.code,
+    pause = Object.hasOwn(PAUSES, code) ? PAUSES[code] : null;
+  if (pause) blocked = pause;
+  return Object.assign(Error(code), { reason: pause || PASSING[status], status: status || 500 });
 }
 async function request(route, options) {
   if (blocked) throw problem(blocked);
