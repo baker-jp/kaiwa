@@ -1822,6 +1822,13 @@ async function planAction(m) {
     await PLAN.loadModels();
     tx({ t: 'did', text: 'ChatGPT のモデルを更新しました。(ChatGPT models refreshed)' });
   }
+  if (m.action === 'forget')
+    tx({
+      t: 'did',
+      text: (await PLAN.forget())
+        ? '開けないサインインを片づけました。もう一度サインインしてください。(The unreadable sign-in was moved aside. Please sign in again)'
+        : '保存したサインインを開けました。何も変えていません。(The saved sign-in opens now. Nothing was changed)',
+    });
   if (m.action === 'signout' && !(await PLAN.signOut())) tx({ t: 'error', why: 'localOnly' });
 }
 async function planCallback(params) {
@@ -2071,6 +2078,12 @@ const server = http.createServer(async (q, s) => {
     s.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache' });
     s.end(body);
   };
+  const tab = (code, text) =>
+    send(
+      code,
+      `<!doctype html><meta name="viewport" content="width=device-width"><title>Kaiwa</title><body style="background:#1e1e2e;color:#e9ebf8;font:18px/1.6 system-ui;margin:15vh auto;max-width:30em;padding:2em"><p>${text}<p>このタブは閉じてください。/ You can close this tab.`,
+      'text/html; charset=utf-8',
+    );
   try {
     if (!/^(127\.0\.0\.1|localhost)(:|$)/.test(q.headers.host || '') || (q.headers.origin && !OK.has(q.headers.origin))) return send(403, '{}');
     const u = new URL(q.url, 'http://x'),
@@ -2078,16 +2091,19 @@ const server = http.createServer(async (q, s) => {
     if (p === '/auth/start') {
       // Other websites were refused above by their Origin. A plain link sends none.
       if (q.method !== 'POST' || !q.headers.origin) return send(403, '{}');
-      s.writeHead(303, { location: await PLAN.begin(`http://127.0.0.1:${PORT}/auth/callback`, u.searchParams.get('account')) });
+      const to = await PLAN.begin(`http://127.0.0.1:${PORT}/auth/callback`, u.searchParams.get('account')).catch(() => null);
+      if (!to) {
+        tx(status()); // the settings now offer the way out
+        return tab(
+          500,
+          'サインインを始められませんでした。Kaiwa の設定を見てください。/ Sign-in could not start, because the saved ChatGPT sign-in could not be opened or updated. See the Kaiwa settings.',
+        );
+      }
+      s.writeHead(303, { location: to });
       return s.end();
     }
     if (p === '/auth/callback') {
-      const text = await planCallback(u.searchParams);
-      return send(
-        200,
-        `<!doctype html><meta name="viewport" content="width=device-width"><title>Kaiwa</title><body style="background:#1e1e2e;color:#e9ebf8;font:18px/1.6 system-ui;margin:15vh auto;max-width:30em;padding:2em"><p>${text}<p>このタブは閉じてください。/ You can close this tab.`,
-        'text/html; charset=utf-8',
-      );
+      return tab(200, await planCallback(u.searchParams));
     }
     if (p === '/scenes') return send(200, JSON.stringify(SC.list()));
     if (p.startsWith('/scenes/')) {

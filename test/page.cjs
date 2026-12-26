@@ -208,6 +208,19 @@ process.on('exit', () => {
     picked = fs.existsSync(DATA + '/services.json') ? JSON.parse(fs.readFileSync(DATA + '/services.json', 'utf8')) : {};
   console.log('ChatGPT plan:', plan, '| voice', picked.voice?.id, '| AI', picked.brain?.id);
   if (plan !== 'post /auth/start Continue with ChatGPT | true' || picked.voice?.id !== 'browser' || picked.brain) process.exit(1);
+  fs.writeFileSync(DATA + '/chatgpt.session', 'torn');
+  const forget = await js(`(async()=>{
+    const q=(x)=>document.querySelector(x),w=(m)=>new Promise(r=>setTimeout(r,m)),list=q('#set select:has(option[value=chatgpt])'),asked=[];
+    list.value='chatgpt';
+    list.dispatchEvent(new Event('change'));
+    await w(300);
+    await fetch('/auth/start',{method:'POST'});
+    await w(500);
+    const press=async(yes)=>{window.confirm=(t)=>(asked.push(t),yes);q('.plan button').click();await w(500);return !!q('.plan form')};
+    return [q('.plan').textContent.includes('Forget saved sign-in'),await press(false),await press(true),asked.length].join(' | ');
+  })()`);
+  console.log('forget saved sign-in:', forget);
+  if (forget !== 'true | false | true | 2') process.exit(1);
   console.log('errors:', errs.length ? errs : 'none');
   process.exit(0);
 })();

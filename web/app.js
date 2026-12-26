@@ -991,7 +991,17 @@ function planPanel(plan, f) {
       ),
     alert = (why) => el('small', { role: 'alert', textContent: WHY[why] });
   if (plan.error) {
-    box.append(alert(plan.error));
+    box.append(
+      alert(plan.error),
+      button('保存したサインインを忘れる / Forget saved sign-in', () => {
+        if (
+          confirm(
+            '保存したサインインを片づけて、もう一度サインインしますか。開けないファイルは消さずに、名前を変えて data フォルダーに残します。\n\nForget the saved sign-in and sign in again? The file that cannot be opened is kept in the data folder under another name. This does not disconnect Kaiwa at OpenAI; you can do that in the ChatGPT settings.',
+          )
+        )
+          act('forget');
+      }),
+    );
     return box;
   }
   const login = el(

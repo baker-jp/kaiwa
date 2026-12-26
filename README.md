@@ -113,7 +113,7 @@ There are two models: one talks, and a small one writes corrections and keeps th
 
 Choose **ChatGPT plan** in the app settings, press **Continue with ChatGPT** and allow plan usage in your browser. Conversation, corrections, translations and memory then count toward your plan or credits, which you can limit under [Manage usage](https://chatgpt.com/settings/usage). At the limit she stops until you press **もう一度試す / Try again**. Kaiwa never moves to the paid OpenAI API by itself.
 
-The sign-in is kept in `data/chatgpt.session`: encrypted for your Windows account, or readable only by you on macOS and Linux. **Sign out** ends the session at OpenAI and deletes the tokens.
+The sign-in is kept in `data/chatgpt.session`: encrypted for your Windows account, or readable only by you on macOS and Linux. **Sign out** ends the session at OpenAI and deletes the tokens. If the file cannot be opened, **Forget saved sign-in** renames it to `chatgpt.session.unreadable-…` and lets you sign in again.
 
 Looking things up on the web works with Claude Code, Anthropic and OpenRouter. Seeing your screen and photos needs a model that accepts images.
 

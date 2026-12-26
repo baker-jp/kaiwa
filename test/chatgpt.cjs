@@ -276,8 +276,60 @@ async function main() {
   assert.equal(all('error').at(-1).why, 'localOnly');
   assert.equal(PLAN.view().signedIn, false);
 
+  // A saved sign-in that cannot be opened stays where it is until the user forgets it, and is kept even then.
+  openai.revoke = 200;
+  const good = fs.readFileSync(FILE),
+    aside = () =>
+      fs
+        .readdirSync(DATA)
+        .filter((f) => f.startsWith('chatgpt.session.unreadable-'))
+        .map((f) => fs.readFileSync(path.join(DATA, f), 'utf8'))
+        .sort(),
+    broken = ['secret-torn {', '{"accounts":[{"access":"secret-odd"}]}', '{}'];
+  for (const [i, bad] of broken.entries()) {
+    fs.writeFileSync(FILE, bad);
+    const no = await start(),
+      page = await no.text();
+    got.push(JSON.stringify(page));
+    assert.equal(no.status, 500);
+    assert.match(no.headers.get('content-type'), /^text\/html/);
+    assert.match(page, /See the Kaiwa settings/);
+    assert.doesNotMatch(page, /JSON|chatgpt\.session|storage/);
+    await until('the settings hear of it', () => all('status').at(-1).services.brain.plan.error === 'storage');
+    await assert.rejects(PLAN.request('/models'), { message: 'storage' });
+    assert.equal(fs.readFileSync(FILE, 'utf8'), bad);
+    assert.equal(aside().length, i);
+    await act('forget');
+    assert.deepEqual(aside(), broken.slice(0, i + 1).sort());
+    assert.equal(fs.existsSync(FILE), false);
+    assert.equal(all('status').at(-1).services.brain.plan.error, undefined);
+    assert.match(await signIn(), /is connected/);
+  }
+
+  // A sign-in that opens is never moved, even if it could not be opened a moment ago or another program is just saving it.
+  const kept = fs.readFileSync(FILE);
+  await act('forget');
+  assert.deepEqual(fs.readFileSync(FILE), kept);
+  assert.ok(PLAN.view().enabled);
+  const at = new Date(1e12);
+  fs.writeFileSync(FILE, 'secret-torn');
+  fs.utimesSync(FILE, at, at);
+  assert.equal(PLAN.view().error, 'storage');
+  const release = await require('proper-lockfile').lock(FILE, { realpath: false }),
+    before = all('status').length;
+  send({ t: 'plan', action: 'forget' });
+  await wait(300);
+  assert.equal(all('status').length, before, 'forgetting waits for the lock');
+  fs.writeFileSync(FILE, good);
+  fs.utimesSync(FILE, at, at);
+  await release();
+  await until('forgetting', () => all('status').length > before);
+  assert.deepEqual(fs.readFileSync(FILE), good);
+  assert.equal(aside().length, broken.length);
+  assert.equal(PLAN.view().error, undefined);
+
   assert.doesNotMatch(got.join('\n') + printed.join('\n'), /secret|eyJ/, 'a token reached the page or the log');
-  print('sign-in, consent, talking, renewal, limit, accounts and sign-out ok');
+  print('sign-in, consent, talking, renewal, limit, accounts, sign-out and recovery ok');
 }
 main().then(
   () => process.exit(0),

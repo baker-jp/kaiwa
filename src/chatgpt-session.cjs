@@ -41,23 +41,37 @@ const WINDOWS = process.platform === 'win32',
 
 let saved = null,
   savedAt = null;
+const sound = (db) => Array.isArray(db?.accounts) && db.accounts.every((a) => a?.id && Array.isArray(a.scopes));
 const changedAt = () => fs.statSync(FILE, { throwIfNoEntry: false })?.mtimeMs;
 function read() {
   const at = changedAt();
   if (at !== savedAt) {
     savedAt = at;
     saved = null;
-    saved = at ? JSON.parse(unseal(fs.readFileSync(FILE)).toString()) : { accounts: [] };
+    try {
+      const db = at ? JSON.parse(unseal(fs.readFileSync(FILE)).toString()) : { accounts: [] };
+      if (sound(db)) saved = db;
+    } catch {
+      // The error may quote the file, so it goes no further.
+    }
   }
   if (!saved) throw problem('storage');
   return saved;
 }
-async function update(change) {
+async function locked(work) {
   fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
   // The app and "npm run check" can run together, and a refresh token works only once. PowerShell stops this process from
   // renewing the lock while it runs, so the lock lasts a minute.
   const release = await lock(FILE, { realpath: false, stale: 60e3, retries: { retries: 55, minTimeout: 100, maxTimeout: 500 } });
   try {
+    if (!saved) savedAt = null; // Windows may open now what it refused before, with the file unchanged
+    return await work();
+  } finally {
+    await release();
+  }
+}
+const update = (change) =>
+  locked(async () => {
     const db = structuredClone(read()),
       result = await change(db);
     fs.writeFileSync(FILE + '.tmp', seal(Buffer.from(JSON.stringify(db))), { mode: 0o600 });
@@ -65,10 +79,7 @@ async function update(change) {
     saved = db;
     savedAt = changedAt();
     return result;
-  } finally {
-    await release();
-  }
-}
+  });
 
 const current = (db) => db.accounts.find((a) => a.id === db.active),
   usable = (a) => !!a?.access && a.scopes.includes(PLAN);
@@ -238,4 +249,17 @@ const signOut = () =>
     blocked = null;
     return revoked;
   });
-module.exports = { view, begin, finish, request, failure, loadModels, choose, signOut };
+// Moves a sign-in that cannot be opened out of the way. False if it opens after all.
+const forget = () =>
+  locked(() => {
+    try {
+      read();
+      return false;
+    } catch {
+      unseal(seal(Buffer.from('test'))); // throws if Windows encryption itself is down: then the file may be fine
+      fs.renameSync(FILE, `${FILE}.unreadable-${crypto.randomUUID()}`);
+      savedAt = attempt = blocked = null;
+      return true;
+    }
+  });
+module.exports = { view, begin, finish, request, failure, loadModels, choose, signOut, forget };
