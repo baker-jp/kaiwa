@@ -30,7 +30,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)),
 console.log = (...a) => printed.push(a.join(' '));
 
 // Every token starts with "secret", so one search finds a leak.
-const openai = { grant: true, nonce: null, key: null, client: 'app-1', life: 3600, answer: 'ok', valid: null, refresh: 'ok', revoke: 200 },
+const openai = {
+    grant: true,
+    nonce: null,
+    key: null,
+    client: 'app-1',
+    life: 3600,
+    answer: 'ok',
+    catalog: 200,
+    valid: null,
+    refresh: 'ok',
+    revoke: 200,
+  },
   seen = { talks: [], refreshes: 0, revoked: [] };
 let n = 0,
   asked;
@@ -69,6 +80,7 @@ async function pretend(url, o = {}) {
     return new Response('', { status: openai.revoke });
   }
   if (o.headers.authorization !== 'Bearer ' + openai.valid) return Response.json({ detail: 'no' }, { status: 401 });
+  if (url === API + '/models' && openai.catalog !== 200) return Response.json({}, { status: openai.catalog });
   if (url === API + '/models')
     return Response.json({
       models: [
@@ -175,13 +187,25 @@ async function main() {
   assert.match(await signIn(), /See the Kaiwa settings/);
   assert.equal(using(), 'openrouter');
   assert.equal(all('error').at(-1).why, 'permission');
+  assert.equal(all('welcome').length, 0);
 
+  // The notice about the plan comes once, even when the models cannot be loaded at first.
   openai.grant = true;
+  openai.catalog = 503;
   const [first] = PLAN.view().accounts;
-  assert.match(await signIn(first.id), /is connected/);
+  assert.match(await signIn(first.id), /See the Kaiwa settings/);
+  assert.deepEqual([all('welcome').length, all('error').at(-1).why, PLAN.view().model], [1, 'catalog', undefined]);
+  const errors = all('error').length;
+  await act('reload');
+  assert.deepEqual([all('welcome').length, all('error').length, all('error').at(-1).why], [1, errors + 1, 'catalog']);
+  openai.catalog = 200;
+  await act('reload');
+  assert.deepEqual([all('welcome').length, all('error').length, PLAN.view().model], [1, errors + 1, 'talk']);
   assert.equal(asked.get('prompt'), 'consent');
   assert.equal(asked.get('client_id'), 'app-1');
   assert.equal(asked.get('ext_agent_host_id'), host);
+  assert.match(await signIn(first.id), /is connected/);
+  assert.equal(all('welcome').length, 1);
   assert.equal(using(), 'chatgpt');
   const { model, small, models } = PLAN.view();
   assert.deepEqual([model, small, models.length], ['talk', 'gpt-6-luna', 2]);
@@ -258,8 +282,16 @@ async function main() {
   assert.equal(PLAN.view().active, first.id);
   openai.valid = token;
   assert.ok((await ask()).ok);
+  assert.equal(all('welcome').length, 1);
   openai.grant = true;
+  openai.catalog = 403;
   await signIn();
+  assert.deepEqual([all('welcome').length, all('error').at(-1).why], [1, 'ineligible']);
+  openai.catalog = 200;
+  await act('reload');
+  assert.equal(all('welcome').length, 2, 'an account that may use its plan only later gets the notice then');
+  await signIn();
+  assert.equal(all('welcome').length, 2);
   assert.equal(PLAN.view().accounts.length, 2);
   assert.notEqual(PLAN.view().active, first.id);
   asked = new URL((await start(first.id)).headers.get('location')).searchParams;

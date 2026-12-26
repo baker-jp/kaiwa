@@ -1816,11 +1816,15 @@ function nudge() {
 }
 
 const keepCfg = () => save('settings.json', Object.fromEntries(Object.entries(cfg).filter(([k, x]) => x !== DEF[k])));
+async function planWelcome() {
+  if (await PLAN.welcome().catch(() => false)) tx({ t: 'welcome' });
+}
 async function planAction(m) {
   if (m.action === 'choose') await PLAN.choose(m);
   if (m.action === 'reload') {
     await PLAN.loadModels();
     tx({ t: 'did', text: 'ChatGPT のモデルを更新しました。(ChatGPT models refreshed)' });
+    await planWelcome();
   }
   if (m.action === 'forget')
     tx({
@@ -1833,14 +1837,12 @@ async function planAction(m) {
 }
 async function planCallback(params) {
   try {
-    const { enabled, welcome } = await PLAN.finish(params),
+    const enabled = await PLAN.finish(params),
       problem = enabled ? await PLAN.loadModels().catch((e) => e.reason || 'catalog') : 'permission';
     if (enabled) message({ t: 'service', group: 'brain', v: { id: 'chatgpt' } });
     else tx(status());
-    if (!problem) {
-      if (welcome) tx({ t: 'welcome' });
-      return 'ChatGPT プランにつながりました。/ Your ChatGPT plan is connected.';
-    }
+    if (enabled) await planWelcome();
+    if (!problem) return 'ChatGPT プランにつながりました。/ Your ChatGPT plan is connected.';
     tx({ t: 'error', why: problem });
     return 'サインインしました。続きは Kaiwa の設定を見てください。/ Signed in. See the Kaiwa settings for the next step.';
   } catch (e) {
