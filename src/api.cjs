@@ -15,6 +15,26 @@ const why = (e) =>
 // She has to answer at once, so thinking is turned off, or down as far as the model allows. What a model accepts is remembered.
 const CALM = [{ reasoning_effort: 'none' }, { reasoning_effort: 'minimal' }, { reasoning_effort: 'low' }, {}],
   calm = new Map();
+async function* events(body) {
+  const read = new TextDecoder();
+  let b = '';
+  for await (const d of body) {
+    b += read.decode(d, { stream: true });
+    let i;
+    while ((i = b.indexOf('\n')) >= 0) {
+      const l = b.slice(0, i).trim();
+      b = b.slice(i + 1);
+      if (!l.startsWith('data:') || l.endsWith('[DONE]')) continue;
+      let m;
+      try {
+        m = JSON.parse(l.slice(5));
+      } catch {
+        continue;
+      }
+      yield m;
+    }
+  }
+}
 class ApiLine {
   constructor(sys, role, { search = false, spent = null } = {}) {
     this.sys = sys;
@@ -114,8 +134,7 @@ class ApiLine {
     return { again, all: u.input_tokens + (u.cache_creation_input_tokens || 0) + again, out: u.output_tokens };
   }
   async plan(signal, hear) {
-    const session = require('./chatgpt-session.cjs'),
-      { createParser } = require('eventsource-parser');
+    const session = require('./chatgpt-session.cjs');
     const id = this.service.plan.active;
     const input = this.past.map(({ role, content }) => ({
       role,
@@ -134,24 +153,14 @@ class ApiLine {
       body: JSON.stringify({ model: this.name, instructions: this.sys, input, stream: true, store: false }),
     });
     if (!r.ok) throw session.failure(id, r.status, (await r.json().catch(() => ({}))).error);
-    let usage;
-    const parser = createParser({
-      onEvent: ({ data }) => {
-        if (data === '[DONE]') return;
-        const event = JSON.parse(data);
-        if (event.type === 'response.output_text.delta') hear(event.delta);
-        if (['error', 'response.failed', 'response.incomplete'].includes(event.type))
-          throw session.failure(id, 0, event.response?.error || event.error || event);
-        if (event.type === 'response.completed') {
-          const u = event.response.usage || {};
-          usage = { all: u.input_tokens, out: u.output_tokens, again: u.input_tokens_details?.cached_tokens };
-        }
-      },
-    });
-    const decoder = new TextDecoder();
-    for await (const chunk of r.body) {
-      parser.feed(decoder.decode(chunk, { stream: true }));
-      if (usage) return usage;
+    for await (const event of events(r.body)) {
+      if (event.type === 'response.output_text.delta') hear(event.delta);
+      if (['error', 'response.failed', 'response.incomplete'].includes(event.type))
+        throw session.failure(id, 0, event.response?.error || event.error || event);
+      if (event.type === 'response.completed') {
+        const u = event.response.usage || {};
+        return { all: u.input_tokens, out: u.output_tokens, again: u.input_tokens_details?.cached_tokens };
+      }
     }
     throw session.failure(id, 0);
   }
@@ -200,27 +209,12 @@ class ApiLine {
       if (r.status !== 400 && r.status !== 422) break;
     }
     if (!r.ok) throw Object.assign(Error((await r.text().catch(() => '')).slice(0, 300)), { status: r.status });
-    const read = new TextDecoder();
-    let b = '',
-      u = {};
-    for await (const d of r.body) {
-      b += read.decode(d, { stream: true });
-      let i;
-      while ((i = b.indexOf('\n')) >= 0) {
-        const l = b.slice(0, i).trim();
-        b = b.slice(i + 1);
-        if (!l.startsWith('data:') || l.endsWith('[DONE]')) continue;
-        let m;
-        try {
-          m = JSON.parse(l.slice(5));
-        } catch {
-          continue;
-        }
-        if (m.error) throw Object.assign(Error(m.error.message), { status: +m.error.code || 500 });
-        if (m.usage) u = { all: m.usage.prompt_tokens, out: m.usage.completion_tokens, again: m.usage.prompt_tokens_details?.cached_tokens };
-        const t = m.choices?.[0]?.delta?.content;
-        if (t) hear(t);
-      }
+    let u = {};
+    for await (const m of events(r.body)) {
+      if (m.error) throw Object.assign(Error(m.error.message), { status: +m.error.code || 500 });
+      if (m.usage) u = { all: m.usage.prompt_tokens, out: m.usage.completion_tokens, again: m.usage.prompt_tokens_details?.cached_tokens };
+      const t = m.choices?.[0]?.delta?.content;
+      if (t) hear(t);
     }
     return u;
   }
