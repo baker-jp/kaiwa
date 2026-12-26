@@ -2102,7 +2102,9 @@ const server = http.createServer(async (q, s) => {
     send(500, JSON.stringify({ error: e.message }));
   }
 });
-new WebSocketServer({ server, maxPayload: 40e6, verifyClient: ({ origin }) => OK.has(origin) }).on('connection', (c) => {
+const sockets = new WebSocketServer({ server, maxPayload: 40e6, verifyClient: ({ origin }) => OK.has(origin) });
+sockets.on('error', () => {}); // ws repeats the server's own errors, and would crash before the handler at the end sees them
+sockets.on('connection', (c) => {
   if (ws && ws !== c) {
     try {
       ws.close(4000);
@@ -2178,28 +2180,22 @@ function quit() {
 }
 process.on('SIGINT', quit);
 process.on('SIGTERM', quit);
-const OPEN = process.argv.includes('--open'); // started from the desktop icon: show her in a window of her own
+const OPEN = process.argv.includes('--open'); // started from the desktop icon: show her in the default browser
 function show() {
   if (!OPEN) return;
-  const L = process.env.LOCALAPPDATA || '',
-    at = [
-      process.env.KAIWA_BROWSER,
-      'C:/Program Files/Google/Chrome/Application/chrome.exe',
-      L + '/Google/Chrome/Application/chrome.exe',
-      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/usr/bin/google-chrome',
-      '/usr/bin/chromium',
-    ].find((f) => f && fs.existsSync(f)),
+  const at = process.env.KAIWA_BROWSER,
     url = 'http://127.0.0.1:' + PORT,
     { spawn } = require('child_process');
-  (at
+  // Detached, because Windows ends other children with this process, and a second start exits at once.
+  (at && fs.existsSync(at)
     ? spawn(at, ['--app=' + url, '--autoplay-policy=no-user-gesture-required', ...(process.env.KAIWA_ARGS || '').split(' ').filter(Boolean)], {
         detached: true,
         stdio: 'ignore',
       })
     : spawn({ win32: 'explorer.exe', darwin: 'open' }[process.platform] || 'xdg-open', [url], { detached: true, stdio: 'ignore' })
-  ).unref();
+  )
+    .on('error', () => console.error('Open Kaiwa in your browser at ' + url))
+    .unref();
 }
 server.on('error', (e) => {
   const twice = e.code === 'EADDRINUSE';

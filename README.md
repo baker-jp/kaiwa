@@ -90,7 +90,7 @@ It checks your graphics card, asks which AI and voice you want, installs everyth
 
 5. Press 電話する, allow the microphone and say something.
 
-On Windows you can start it later by double-clicking `start.vbs`. To check every part with one made-up sentence, run `npm run check -- --test`.
+On Windows you can start it later by double-clicking `start.vbs`. Kaiwa opens in your default browser. Set `KAIWA_BROWSER` to a Chromium executable if you prefer a dedicated app window. To check every part with one made-up sentence, run `npm run check -- --test`.
 
 ## What to connect
 

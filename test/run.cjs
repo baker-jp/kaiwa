@@ -18,7 +18,7 @@ const run = (f) =>
     });
   });
 (async () => {
-  const quick = await Promise.all(['wits.cjs', 'flow.cjs', 'cards.cjs', 'services.cjs', 'card.cjs'].map(run)),
+  const quick = await Promise.all(['wits.cjs', 'flow.cjs', 'cards.cjs', 'services.cjs', 'card.cjs', 'start.cjs'].map(run)),
     long = await Promise.all(['dev.cjs', 'ankivoice.cjs', 'closet.cjs', ...(at ? ['page.cjs'] : [])].map(run));
   if (!at) console.log('skip page.cjs: no browser found (set KAIWA_BROWSER)');
   process.exit([...quick, ...long].every(Boolean) ? 0 : 1);
