@@ -124,6 +124,16 @@ Memories and API keys stay in `%LOCALAPPDATA%\Kaiwa`. **Keys are stored in plain
 - [ ] **Cooking** together, step by step
 - [ ] **Maybe a browser extension and an Anki add-on**
 
+### Feed the swarm
+
+Kaiwa is free. My Claude usage is very much not.
+
+Buy me a coffee and I’ll turn it into more Claude usage, so I can swarm this thing harder and faster.
+
+<a href="https://www.buymeacoffee.com/bakerjp"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a>
+
+### Help
+
 [Report a problem](https://github.com/baker-jp/kaiwa/issues) with your PC specs and steps to reproduce it. Leave out keys and private conversations.
 
 Kaiwa’s code is [MIT licensed](LICENSE.txt). Inspired by Riko (rayenfeng) and Project AIRI. [Credits and licences](NOTICE.md)

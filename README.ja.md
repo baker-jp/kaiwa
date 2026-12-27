@@ -120,6 +120,16 @@ VRAM は目安です。音声合成と最高精度の音声認識を併用した
 - [ ] **料理**を手順どおりに一緒に進める
 - [ ] **ブラウザ拡張と Anki アドオン**（検討中）
 
+### 開発を応援していただけるとうれしいです
+
+Kaiwa は無料でお使いいただけます。ただ、開発に使っている Claude の利用料は、なかなか無料になってくれません。
+
+コーヒーを一杯ごちそうしていただけましたら、ありがたく Claude の利用料に充て、そのぶん開発を加速させます。
+
+<a href="https://www.buymeacoffee.com/bakerjp"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a>
+
+### サポート
+
 不具合は [Issues](https://github.com/baker-jp/kaiwa/issues) に、発生時の操作と PC の構成を添えてお知らせください。キーや会話の内容は伏せてください。
 
 Kaiwa のコードは [MIT ライセンス](LICENSE.txt)です。Riko（rayenfeng）と Project AIRI から着想を得ました。[クレジットと利用条件](NOTICE.md)
