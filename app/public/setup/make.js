@@ -130,7 +130,7 @@ export function making(C) {
     $('.su-page').append(h('h1', { tabIndex: -1 }, s.change ? 'もう一度作る' : '作る準備ができました'), h('p', { class: 'su-lead' }, s.change ? (s.change.fresh ? '同じ選び方から、まったく別の人を作ります。' : '同じ人を、書いたとおりに直します。') : '選んだ人たちの共通点から、新しい一人を考えます。だれかのコピーではありません。'),
       h('div', { class: 'su-two' }, heads('like', 'こういう人', 'yes'), heads('dislike', 'こうではない人', 'no')),
       h('div', { class: 'su-ln su-mid' }, seg([['woman', '女性'], ['man', '男性'], ['any', 'どちらでも']], s.basics.sex, (v) => { s.basics.sex = v; C.save(); refresh(); }), h('input', { type: 'text', maxLength: 20, value: s.basics.name, placeholder: '名前（空ならAIが決める）', 'aria-label': '名前', oninput: (e) => { s.basics.name = e.target.value; C.save(); clearTimeout(reading); reading = setTimeout(refresh, 400); } })),
-      C.info.ai ? h('div', { class: 'su-ln su-mid' }, seg([['sonnet', 'ていねいに（Sonnet）'], ['haiku', '軽く（Haiku）']], s.model, (v) => { s.model = v; C.save(); }), h('small', {}, '三十秒くらいかかります。')) : h('p', { class: 'su-note' }, 'AIがつながっていません。下の方法で作れます。'),
+      C.info.ai ? h('div', { class: 'su-ln su-mid' }, seg(C.info.use === 'claude' ? [['sonnet', 'ていねいに（Sonnet）'], ['haiku', '軽く（Haiku）']] : [['sonnet', 'ていねいに'], ['haiku', '軽く']], s.model, (v) => { s.model = v; C.save(); }), h('small', {}, '三十秒くらいかかります。')) : h('p', { class: 'su-note' }, 'AIがつながっていません。下の方法で作れます。'),
       other, h('details', {}, h('summary', {}, 'AIに送る文を見る'), h('pre', { id: 'su-pack', translate: 'no' }, pack)));
     C.foot(C.info.ai ? { next: '作る', on: run, extra: h('button', { class: 'su-quiet', 'data-k': 'skip', onclick: skip }, '飛ばす') } : { next: '飛ばす', on: skip }); if (s.paste) check();
   }

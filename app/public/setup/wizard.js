@@ -24,7 +24,7 @@ export async function open(app, first) {
   const go = (at) => { if (at !== S.at) S.trail = [...S.trail, S.at].slice(-12); S.at = at; save(); draw(true); };
   const back = () => { S.at = S.trail.pop() || 'lang'; save(); draw(true); };
   const ctx = { app, info, S: () => S, save, go, back, toast, draw: (top_) => draw(top_), at: () => S.at, leave: (f) => leave.push(f), foot: (o) => bottom(o) };
-  const make = making(ctx);
+  const make = making(ctx); let known = Promise.resolve(); // the AI in use, asked again after its settings were open
 
   function bottom({ next = '次へ', on, off = false, hint = '', noBack = false, extra = null } = {}) {
     const i = DOTS.findIndex(([k]) => k === S.at);
@@ -65,11 +65,11 @@ export async function open(app, first) {
     ai() { // Claude by the plan he has, a key of another service, or one that runs on this computer
       const how = S.brain ||= !info.use || info.use === 'claude' ? 'claude' : 'other', pick = (k) => { S.brain = k; save(); draw(); };
       page.append(...heading('どのAIで考えますか', '相手の頭になるAIです。あとで設定から変えられます。'), h('div', { class: 'su-two' }, choice('Claude のプランで', 'Claude Pro や Max の月額だけで話せます。キーは要りません。', () => pick('claude'), { k: 'claude', on: how === 'claude' }), choice('ほかのAIで', 'ChatGPT のプラン、OpenAI、Gemini、OpenRouter などのキー。または、このパソコンの中で動く無料のAI。', () => pick('other'), { k: 'other', on: how === 'other' })));
-      if (how === 'other') { page.append(h('div', { class: 'su-panel su-brain' }, app.brain())); return bottom({ hint: '「これにする」を押してから、次へ進んでください。' }); }
+      if (how === 'other') { page.append(h('div', { class: 'su-panel su-brain' }, app.brain())); ctx.leave(() => { known = post('state').then((r) => { info.ai = r.ai; info.use = r.use; }, () => {}); }); return bottom({ hint: '「これにする」を押してから、次へ進んでください。' }); }
       const say = h('div', { class: 'su-state', role: 'status' }), WHY = { none: 'Claude Code がまだありません。Claude のプランで話すための、公式の小さなプログラムです。', auth: 'Claude にサインインしていません。', net: '返事がありません。インターネットを確かめてから、もう一度試してください。', limit: '使える量を使い切っています。時間をおいてから、もう一度試してください。', fail: 'AIから返事がありませんでした。もう一度試してください。' }; let turn = 0;
       const check = async (quiet) => { const my = ++turn;
         if (!quiet) { say.className = 'su-state wait'; say.replaceChildren(h('p', {}, '確かめています…')); }
-        if (info.use && info.use !== 'claude') { await app.claude(); info.use = 'claude'; } let r; try { r = await post('check', {}); } catch { r = { why: 'fail' }; }
+        await known; if (info.use && info.use !== 'claude') { await app.claude(); info.use = 'claude'; } let r; try { r = await post('check', {}); } catch { r = { why: 'fail' }; }
         if (!say.isConnected || my !== turn) return; info.ai = r.ok || r.why === 'limit'; if (quiet && r.why === quiet) return wait(quiet);
         const act = { none: ['install', 'Claude Code を入れる'], auth: ['login', 'サインインする'] }[r.why];
         say.className = 'su-state ' + (r.ok ? 'ok' : 'no'); say.replaceChildren(h('p', {}, r.ok ? 'つながっています。' : WHY[r.why] || WHY.fail), r.ok ? '' : h('div', { class: 'su-ln' }, act ? h('button', { class: 'su-side', 'data-k': act[0], onclick: async () => { const x = await post('claude', { do: act[0] }).catch(() => ({})); if (!x.ok) return toast('開けませんでした。claude.com/claude-code から入れてください。'); say.querySelector('p').textContent = act[0] === 'install' ? '黒い窓が開きました。終わったら、ここが自動で変わります。' : 'ブラウザでサインインしてください。終わったら、ここが自動で変わります。'; wait(r.why); } }, act[1]) : '', h('button', { class: 'su-side', 'data-k': 'again', onclick: () => check() }, 'もう一度確かめる')));
