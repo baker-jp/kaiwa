@@ -130,7 +130,7 @@ Kaiwa is free. My Claude usage is very much not.
 
 Buy me a coffee and I’ll turn it into more Claude usage, so I can swarm this thing harder and faster.
 
-<a href="https://www.buymeacoffee.com/bakerjp"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a>
+<a href="https://www.buymeacoffee.com/bakerjp"><img src="docs/images/coffee.png" alt="Feed the swarm: buy me a coffee" width="300"></a>
 
 ### Help
 

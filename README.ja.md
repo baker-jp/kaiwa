@@ -126,7 +126,7 @@ Kaiwa は無料でお使いいただけます。ただ、開発に使ってい�
 
 コーヒーを一杯ごちそうしていただけましたら、ありがたく Claude の利用料に充て、そのぶん開発を加速させます。
 
-<a href="https://www.buymeacoffee.com/bakerjp"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a>
+<a href="https://www.buymeacoffee.com/bakerjp"><img src="docs/images/coffee-ja.png" alt="コーヒーをごちそうする（Buy Me a Coffee）" width="300"></a>
 
 ### サポート
 
