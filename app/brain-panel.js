@@ -53,7 +53,7 @@ module.exports = function brainPanel(el) {
       clear.onchange = hint;
       advanced.append(el('label', {}, clear, ' 保存したキーを消す'));
     }
-    if (!['anthropic','openrouter'].includes(s.id)) advanced.append(note('このつなぎ方では、ネットの検索は使えません。'));
+    if (!['chatgpt','anthropic','openrouter'].includes(s.id)) advanced.append(note('このつなぎ方では、ネットの検索は使えません。'));
     fields.append(advanced);
   }
   function account(plan) {

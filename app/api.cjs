@@ -16,7 +16,7 @@ function payload(s, model, sys, past, search) {
   if (s.id === 'chatgpt') {
     const part = (role, c) => c.text != null ? { type: role === 'user' ? 'input_text' : 'output_text', text: c.text }
       : { type: 'input_image', image_url: 'data:' + c.source.media_type + ';base64,' + c.source.data };
-    return { model, instructions: sys, stream: true, store: false,
+    return { model, instructions: sys, stream: true, store: false, ...(search && { tools: [{ type: 'web_search' }] }),
       input: past.map(({ role, content }) => ({ role, content: content.map(c => part(role, c)) })) };
   }
   // Keep the prefix stable for automatic caches. Only Claude on OpenRouter needs explicit hints here.
@@ -111,7 +111,7 @@ class ApiLine {
     this.wait = new Promise(r => { done = r; });
     await before;
     const s = this.#service;
-    if (this.dead || who.dead || s.error || (this.search && !['anthropic','openrouter'].includes(s.id))) {
+    if (this.dead || who.dead || s.error || (this.search && !['chatgpt','anthropic','openrouter'].includes(s.id))) {
       done();
       return { ok: false, why: who.dead ? 'cut' : 'fail' };
     }

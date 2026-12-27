@@ -151,7 +151,7 @@ export function making(C) {
     try {
       await Promise.race([habits(), new Promise((r) => setTimeout(r, 25000))]); if (mine.signal.aborted) throw new DOMException('', 'AbortError');
       const r = await fetch('/setupapi/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: input(), model: S().model }), signal: mine.signal }), rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
-      for (;;) { const { value, done: end } = await rd.read(); if (end) break; buf += value; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.part) { part = m.part; if (C.at() === 'make' && busy === mine) C.draw(); } if (m.error) error = RUN[m.error] || RUN.fail; if (m.done) done = { ...m.done, ms: m.ms, model: S().model }; } }
+      for (;;) { const { value, done: end } = await rd.read(); if (end) break; buf += value; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.part) { part = m.part; if (C.at() === 'make' && busy === mine) C.draw(); } if (m.error) error = m.say || RUN[m.error] || RUN.fail; if (m.done) done = { ...m.done, ms: m.ms, model: S().model }; } }
     } catch (e) { error = e.name === 'AbortError' ? RUN.stopped : RUN.fail; }
     if (busy !== mine) return; busy = null; if (done?.card && !done.blocked) return finish(done); if (C.at() !== 'make') return; C.draw(); C.toast(error || done?.problems?.[0]?.say || RUN.fail);
   }

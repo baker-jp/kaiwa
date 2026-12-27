@@ -89,6 +89,7 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
     B = require('../app/brain.cjs'),
     words = [{ type: 'text', text: 'そう？' }],
     plan = async () => (await (await real(origin + '/brain-service')).json()).list.find((s) => s.id === 'chatgpt').plan,
+    make = async () => (await real(origin + '/setupapi/make', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"input":{"like":[],"dislike":[]}}' })).text(),
     ask = async () => (await new B.Line('SYSTEM', 'sonnet').send(words)).why || 'ok';
   while (!(await real(origin).catch(() => null))) await new Promise((r) => setTimeout(r, 50));
 
@@ -117,10 +118,13 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   const line = new B.Line('SYSTEM', 'sonnet');
   assert.equal((await line.send(words)).total, 110);
   await line.send([{ type: 'image', source: { media_type: 'image/jpeg', data: 'AAAA' } }]);
-  const { instructions, input, store } = seen.talks.at(-1);
+  const { instructions, input, store, tools } = seen.talks.at(-1);
+  assert.equal(tools, undefined);
   assert.deepEqual([instructions, store, input.map((m) => m.role)], ['SYSTEM', false, ['user', 'assistant', 'user']]);
   assert.deepEqual(input[1].content, [{ type: 'output_text', text: 'happy|そうだね。' }]);
   assert.equal(input[2].content[0].image_url, 'data:image/jpeg;base64,AAAA');
+  await new B.Line('SYSTEM', 'haiku', undefined, 'WebSearch').send(words);
+  assert.deepEqual(seen.talks.at(-1).tools, [{ type: 'web_search' }]);
   openai.end = 'hang';
   setTimeout(() => line.cancel(), 50);
   assert.equal((await line.send(words)).why, 'cut');
@@ -158,6 +162,7 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
       stops = why === 'planLimit' || why === 'ineligible';
     assert.deepEqual([await ask(), seen.talks.length - sent], stops ? [why, 0] : ['ok', 1]);
     if (stops) {
+      assert.match(await make(), /ChatGPT/, 'making a character in the setup says why it stopped');
       const { paused, models } = await plan();
       assert.deepEqual([paused, models], [true, ['listed']]);
     }
