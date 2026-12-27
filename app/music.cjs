@@ -20,12 +20,12 @@ class Music {
   name(c) { const a = T.artist(c.by), jp = a?.al.find((x) => /^[ァ-ヶー・＆ぁ-ん一-龯]+$/.test(x) && x.length > 2); return { title: c.title.replace(/ [([](?:feat|with|prod)[^)\]]*[)\]]/gi, '').slice(0, 60), by: c.by.split(/, |、/)[0].slice(0, 40), said: a && /[A-Za-z]/.test(a.name) && jp ? jp.replace(/・/g, '') : c.by.split(/, |、/)[0] }; }
   // One line for Claude about this song: hers if she knows it, honest if she does not.
   view(c) {
-    const s = T.song(c.title, c.by), a = T.artist(c.by), k = T.flat(c.by) + '|' + T.flat(c.title), h = this.mem.heard[k], i = this.mem.info[k], w = (y) => (y ? `${y}年の曲` : ''), again = h?.n > 3 ? `相手はこの曲を何度も聴いている（${h.n}回目くらい）` : '';
-    return [s ? `あなたの感想は「${s.take}」` : a ? `この曲はよく知らない。${this.name(c).by}のことは「${a.take}」と思っている` : `あなたは初めて聴いた${i?.g || i?.y ? `（${[i.g, w(i.y)].filter(Boolean).join('、')}）` : ''}。知っているふりはしないで、聴いた感じだけ言う`, again].filter(Boolean).join('。');
+    const by = this.name(c).by, k = T.flat(c.by) + '|' + T.flat(c.title), h = this.mem.heard[k], i = this.mem.info[k], w = (y) => (y ? `${y}年の曲` : ''), what = [i?.g, w(i?.y)].filter(Boolean).join('、'), again = h?.n > 3 ? `相手はこの曲を何度も聴いている（${h.n}回目くらい）` : '';
+    return [what && `この曲は${what}`, T.likes(c.by) ? `${by}は、あなたの好きなアーティスト。感想は自分の言葉で` : '好きかどうかは、自分の音楽の好みから正直に決める。知らない曲なら、知っているふりはしないで、聴いた感じだけ言う', again].filter(Boolean).join('。');
   }
   note(text) { // when he talks about the music that is playing, or about somebody she has an opinion on
     const s = String(text || ''), c = this.track(), l = []; if (c?.on && /(曲|歌|音楽|これ(?:いい|好き|最高|やば)|この人|ラップ|ビート|サビ|歌詞|アルバム|聴いて|聞いてる)/.test(s)) { const n = this.name(c); l.push(`今流れている曲：${n.by}「${n.title}」。${this.view(c)}`); }
-    const f = T.flat(s); if (f.length > 3) { for (const a of T.artists) { if (l.length > 1) break; if (a.f.some((x) => (x.length > 3 || /[一-龯]{2}/.test(x) && x.length > 1) && f.includes(x)) && !(c?.on && T.artist(c.by) === a && l.length)) { if (this.toldA === a.name && this.now() - this.toldAt < 20 * 60e3) continue; this.toldA = a.name; this.toldAt = this.now(); l.push(`${a.name}のことは「${a.take}」と思っている`); } } } return l.join('。');
+    const f = T.flat(s); if (f.length > 3) for (const a of T.artists.filter((x) => T.likes(x.name))) { if (l.length > 1) break; if (a.f.some((x) => (x.length > 3 || /[一-龯]{2}/.test(x) && x.length > 1) && f.includes(x)) && !(c?.on && T.artist(c.by) === a && l.length)) { if (this.toldA === a.name && this.now() - this.toldAt < 20 * 60e3) continue; this.toldA = a.name; this.toldAt = this.now(); l.push(`${a.name}は、あなたの好きなアーティスト`); } } return l.join('。');
   }
   /* ---- playing ---- */
   async which(w) { // what he means: a song she knows, somebody's song, or whatever the open search says. null = that is no song

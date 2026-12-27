@@ -15,7 +15,7 @@ function likes(card = {}) { // the words in his own card: 「好き：…。苦�
   const [a, b = ''] = String(card.likes || '').split(/苦手|嫌い|きらい/), cut = (s) => [...new Set(flat(s).replace(/（[^）]*）|\([^)]*\)/g, '').split(/[、。・,：:\s]|の|と|を|は|が/).filter((w) => /[ァ-ヶー]{3,}|[一-龯]{2,}|[a-z]{4,}/.test(w) && w.length < 12))]; return { yes: cut(a), no: cut(b) };
 }
 function about(v, card) { // { kind, love, look } of a video: { title, by, about, secs }
-  const t = `${v.title || ''} ${v.by || ''}`, hit = KIND.find(([, re]) => re.test(t)) || KIND.find(([, re]) => re.test(v.about || '')), L = likes(card), f = flat(t); let kind = hit?.[0] || '', love = hit?.[2] ?? 0, look = hit?.[3] || 'neutral'; const a = T.artist(v.by || '') || T.artist(String(v.title || '').split(/ [-–—] |「|『/)[0]); if (a && a.love >= 1) { kind = 'music'; love = a.love; look = 'happy'; }
+  const t = `${v.title || ''} ${v.by || ''}`, hit = KIND.find(([, re]) => re.test(t)) || KIND.find(([, re]) => re.test(v.about || '')), L = likes(card), f = flat(t); let kind = hit?.[0] || '', love = hit?.[2] ?? 0, look = hit?.[3] || 'neutral'; const a = T.artist(v.by || '') || T.artist(String(v.title || '').split(/ [-–—] |「|『/)[0]); if (a) { kind = 'music'; love = T.likes(a.name) ? 3 : 1; look = 'happy'; }
   if (L.yes.some((w) => f.includes(w))) love = Math.max(love, 0) + 2; if (L.no.some((w) => f.includes(w)) && kind !== 'horror') love -= 2; return { kind, love, look };
 }
 /* What the captions give away: laughter, a shock, a win. Only words that hardly mean anything else. */

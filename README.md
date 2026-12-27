@@ -34,7 +34,7 @@ Talk into your mic and she answers out loud in Japanese. She remembers what you 
 <a id="start"></a>
 ## Start in three steps
 
-1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.1-alpha.exe` under **Assets**.
+1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.2-alpha.exe` under **Assets**.
 2. Run the installer. It’s unsigned, so Windows may warn you. If you’ve verified the source, choose **More info → Run anyway**.
 3. Open Kaiwa. Choose your language and downloads, then set up your AI, microphone, voice and character.
 
