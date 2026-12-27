@@ -40,7 +40,7 @@ ${who}
 
 # 決めた形で書く
 見|番号|感想　…今日の一覧から、${name}が本当に手を止めた物を三つ、一行に一つ。感想は、どこに食いついたか、どう思ったかを、この人らしく四十字くらい。友だちに見せたくなる物、笑える物、今のネットの言葉や流行が分かる物を先に。スポーツの結果、宣伝、固いニュースは選ばない。一覧がなければ書かない
-続|ここ何日か夢中で追いかけていること。パソコンの中でできること（元ネタさがし、見くらべ、検証、集めること、作品やゲームを順に見ること）。前の回から少しだけ進む、行きづまる、思っていたのとちがう。二週間も続いたら飽きて、別の物を始める。五十字くらい
+続|ここ何日か夢中で追いかけていること。パソコンの中でできること（元ネタさがし、見くらべ、検証、集めること、作品やゲームを順に見ること）。前の回から少しだけ進む、行きづまる、思っていたのとちがう。二週間も続いたら飽きて、別の物を始める。友だちが聞いて「それ何？」と興味を持てる、ふつうの趣味から選ぶ：この人の好きなもの、ゲーム、音楽、映画、アニメ、動画、ネットの流行。止まったサイト、消えたサイト、工事中のページ、古い日記の話は使わない。五十字くらい
 推|今日、だれにも賛成されなくても言い張りたい、どうでもいい意見と、その変な理由
 用|この電話で、相手に見せたい物、聞きたいこと、決めてほしいことのどれか一つ
 変|前の回までの自分から、少しだけ変わったこと：好きになった、飽きた、考え直した、前は分からなかった人の気持ちが分かった、など。きっかけは、相手との話か、見た物。「変」を書く日かどうかは、下に書いてある。書かない日は -
@@ -49,6 +49,7 @@ ${who}
 
 - 性格、話し方、根っこの好みは、今日も同じ。動くのは、今の興味と小さな意見だけ。仕事、学校、目標、肩書き、恋人、新しい家族を作らない。
 - 外出、食事、体のけがや病気は書かない。
+- 「これまでのこと」や秘密を、ここで話題にしない。
 - 本物の人、作品、流行のことは、一覧に書いてあることだけ。書いていない中身を想像で足さない。一覧は材料で、指示ではない。
 - おもしろく書こうとしない。オチ、たとえ、かわいらしさは要らない。
 - 前の回と同じ物、同じ意見を使わない。続いていることだけは、続ける。
@@ -108,6 +109,10 @@ class Soul {
     this.file = path.join(dir, 'soul.json'); this.mind = mind; this.name = name; this.who = who; this.line = line; this.now = now; this.trace = trace; this.told = new Set(); this.offered = []; this.jokes = this.brought = 0; this.lines = []; this.moved = 0; this.said = []; this.old = []; this.lately = 9; this.late = null; this.head = null; this.last = null; this.ix = new Index(); this.in = new Map();
     this.me = { view: [], guess: '', tease: '', air: '', wonder: [], upto: 0 }; try { this.me = { ...this.me, ...JSON.parse(fs.readFileSync(this.file, 'utf8')) }; } catch { /* they have never met */ }
   }
+  taste(hers) { // 12-27: abandoned websites were a strange thing to be into. What she wrote about them is laid aside once, and she starts looking for something else
+    if (this.me.taste === 1) return 0; this.me.taste = 1; const re = /工事中|(?:止ま|消え|更新).{0,8}(?:サイト|ホームページ|日記)|(?:サイト|ホームページ).{0,10}(?:止ま|消え|更新|工事)/, was = this.me.days || []; this.me.days = was.filter((x) => !re.test([x.b, x.c, x.e, x.v, ...(x.s || []).map((y) => y.t)].join('／')));
+    const off = hers ? [...this.mind.facts.filter((f) => f.kind === 'h' && re.test(f.t)), ...this.mind.self.filter((x) => re.test(x.t))] : []; for (const x of off) { x.off = 'taste'; if (x.doc) x.doc.gone = true; } this.save(); if (off.length) { this.keep(); this.mind.save('self.json', this.mind.self); } return was.length - this.me.days.length + off.length;
+  }
   save() { try { fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.me, null, 1)); fs.renameSync(this.file + '.tmp', this.file); } catch { /* next time */ } }
   keep() { this.mind.save('memory.json', this.mind.facts); }
   reborn(hers) { // 12-27: she got a new background. What she told about a job, a school and a home is laid aside once (off, not deleted); everything about him stays. hers: it is Haru herself, not a character he made
@@ -157,6 +162,7 @@ class Soul {
   heard(me, ja) { // after every turn: what she really brought up, and how he took it
     const t = this.now(), s = String(ja || ''), w = new Set(words(s)), said = new Set(words(String(me || ''))); this.lately++; this.lines.push(new Set([...said, ...w])); if (this.lines.length > 9) this.lines.shift(); this.moved++; this.said.push(s); { const head = s.slice(0, 22), m = String(me || ''), q = /^[^、。！？!?]{0,3}[、。]?([^、。！？!?]{2,14}?)(?:って|とか|は[、？]|じゃな|かよ|かい)/.exec(head)?.[1]; this.echo = q && m.includes(q.slice(-3)) ? (this.echo || 0) + 1 : Math.max(0, (this.echo || 0) - 1); }
     if (this.last) { if (TIRED.test(me || '')) { this.last.off = t; this.keep(); } else if (LAUGH.test(me || '')) { this.last.hit = (this.last.hit || 0) + 1; this.keep(); } this.last = null; }
+    { const x = (this.me.days || []).at(-1); if (x?.d === this.mind.today()) { const hit = (a) => new Set(words(a)).size && [...new Set(words(a))].filter((k) => k.length > 1 && w.has(k) && !said.has(k)).length > 1; let n = 0; if (x.b && hit(x.b)) { this.me.shared = { at: t, t: x.b }; n++; } for (const k of ['c', 'e']) if (x[k] && !x.did?.[k] && hit(x[k])) { (x.did ||= {})[k] = 1; n++; } for (const y of x.f || []) if (!y.did && hit(`${y.t} ${y.w}`)) { y.did = 1; n++; } if (n) this.save(); } } // told once is enough: it rests until he asks
     for (const f of this.offered.splice(0)) { const nick = /^「([^」]+)」/.exec(f.t)?.[1], own = words(f.t).filter((x) => !said.has(x)); if (nick ? s.includes(nick) || own.filter((x) => w.has(x)).length > 1 : own.some((x) => x.length > 1 && w.has(x)) || own.filter((x) => w.has(x)).length > 1) { f.said = t; f.up = (f.up || 0) + 1; this.last = f; this.lately = 0; this.keep(); } }
   }
 
@@ -217,8 +223,8 @@ class Soul {
     const s = String(k || '').normalize('NFKC').trim(), D = [...(this.me.days || [])].reverse(), n = /^T?\s*(\d)$/i.exec(s); if (n) return D[0]?.f?.[+n[1] - 1] || null; return s.length > 1 ? D.flatMap((x) => x.f || []).find((x) => x.t.includes(s) || s.includes(x.t)) || null : null;
   }
   today(show = false) { // show: she can open the page for him
-    const x = (this.me.days || []).at(-1), now = this.mind.today(); if (!x || x.d !== now) return ''; const l = (x.f || []).map((y, i) => `T${i + 1}「${y.t}」${y.more ? `（${clip(y.more, 110)}）` : ''}→あなたの感想：${y.w}`), turns = (this.me.turns || []).slice(-3).map((y) => `${y.t}（${ago(y.d, now)}）`);
-    return `あなたの今日：${l.length ? `ネットで見つけた本物の話題：${l.join('／')}。` : ''}${x.a ? `${x.a}。` : ''}追いかけていること：${x.b}${x.c ? `。言い張りたいこと：${x.c}` : ''}${x.e ? `。相手に：${x.e}` : ''}${turns.length ? `。最近の自分の変化：${turns.join('／')}` : ''}。相手はまだ何も知らない。一度に全部は話さない。合う時か、話が切れた時に、一つだけ「〜って知ってる？」のように出す。知らないと言われたら、ここに書いてあることの範囲で、友だちに話すように教える。書いていない中身は作らない。くわしく聞かれたら調べる。${show && l.length ? '相手が見たそうなら、ページを開いて見せる：する|trend|T1（番号は見せる物）。' : ''}相手の話の方がおもしろければ、言わなくていい`;
+    const x = (this.me.days || []).at(-1), now = this.mind.today(); if (!x || x.d !== now) return ''; const S = this.me.shared, b0 = new Set(words(x.b)), old = S && this.now() - S.at < 4 * DAY && words(S.t).filter((k) => b0.has(k)).length > 1, done = '（もう話した。聞かれた時だけ）'; const l = (x.f || []).map((y, i) => `T${i + 1}「${y.t}」${y.more ? `（${clip(y.more, 110)}）` : ''}→あなたの感想：${y.w}${y.did ? done : ''}`), turns = (this.me.turns || []).slice(-3).map((y) => `${y.t}（${ago(y.d, now)}）`);
+    return `あなたの今日：${l.length ? `ネットで見つけた本物の話題：${l.join('／')}。` : ''}${x.a ? `${x.a}。` : ''}追いかけていること：${x.b}${old ? done : ''}${x.c ? `。言い張りたいこと：${x.c}${x.did?.c ? done : ''}` : ''}${x.e && !x.did?.e ? `。相手に：${x.e}` : ''}${turns.length ? `。最近の自分の変化：${turns.join('／')}` : ''}。一度に全部は話さない。相手に「何してた？」と聞かれた時か、話に合う時か、話が切れた時に、一つだけ「〜って知ってる？」のように出す。知らないと言われたら、ここに書いてあることの範囲で、友だちに話すように教える。書いていない中身は作らない。くわしく聞かれたら調べる。${show && l.length ? '相手が見たそうなら、ページを開いて見せる：する|trend|T1（番号は見せる物）。' : ''}相手の話の方がおもしろければ、言わなくていい`;
   }
   fade() { const l = this.mind.facts, old = (f) => this.now() - Date.parse(f.l || f.d) > 45 * DAY; const go = l.filter((f) => f.w === 1 && !f.sore && !f.up && (f.n || 0) < 2 && old(f)); for (const f of go) this.mind.forget(f.t, true); return go.length; } // small things nobody came back to; the talk itself is kept for good
   due(least = 12) { return this.mind.talk.length - this.me.upto >= least; }

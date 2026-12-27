@@ -63,6 +63,10 @@ class Whim {
     if (!this.left.some(fits)) this.left = [...this.left, ...shuffle(Object.keys(DECK).filter((k) => !this.left.includes(k) && k !== this.was), this.r)]; const i = this.left.findIndex(fits); if (i < 0) return stop; const k = this.was = this.left.splice(i, 1)[0];
     this.wait = [0, 9, 6, 4, 2][joke] + Math.floor(this.r() * 2); const s2 = !flat && this.shared && this.r() < 0.45 && this.shared(), o = !flat && !this.shared && this.r() < 0.2 && this.ours(); return [stop, `今の気分：${s2 ? `二人のネタ ${s2} を、今の話につなげて急に持ち出す。説明はしない` : o ? `前に二人で笑った「${o}」を、ここで急に持ち出す` : DECK[k][1]}。合わなければ、無視していい`].filter(Boolean).join('。');
   }
+  start(style = true) { // what a call begins with: mostly a plain hello, now and then something of her own. A friend tells the rest when asked
+    if (!this.first?.length) this.first = shuffle(['hi', 'hi', 'hi', 'hi', 'now', 'now', 'own', 'own', 'ask'], this.r); const k = this.first.pop(), wait = '自分の話や、今日見た物の話は、聞かれるまでしない';
+    if (k === 'hi') return `ふつうの短いあいさつだけ。今の時間に合う一言か二言。${wait}`; if (k === 'ask') return `あいさつのあとで、相手に短い質問を一つ。${wait}`; return (k === 'now' ? `今の時間か、今の気分から、短く一言。${wait}` : 'あいさつのあとで、今日見た物か、最近気になっている物を一つだけ、短く話す') + (style ? `。出だし：${this.hello()}` : '');
+  }
   hello() { if (!this.hi.length) this.hi = shuffle([...HELLO], this.r); return this.hi.pop(); }
   silence() { if (!this.quiet.length) this.quiet = shuffle([...QUIET], this.r); return this.quiet.pop(); }
 }
