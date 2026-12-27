@@ -1,5 +1,4 @@
 'use strict';
-// The whole server with a pretend OpenAI: sign-in, talking on a ChatGPT plan, renewal, limits, sign-out. node test/chatgpt.cjs
 const assert = require('assert/strict'),
   crypto = require('crypto'),
   fs = require('fs'),
@@ -93,7 +92,6 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
     ask = async () => (await new B.Line('SYSTEM', 'sonnet').send(words)).why || 'ok';
   while (!(await real(origin).catch(() => null))) await new Promise((r) => setTimeout(r, 50));
 
-  // Only Kaiwa's own page starts a sign-in, and only an answer that belongs to it is believed.
   for (const headers of [{}, { origin: 'https://example.com', 'content-type': 'application/json' }]) assert.equal((await settings({ action: 'signin' }, { headers })).status, 403);
   asked = await start();
   assert.equal(asked.get('client_id'), 'dynamic_agent_client');
@@ -113,7 +111,6 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
 
   assert.deepEqual((await plan()).models, ['listed'], 'the settings offer the models of the account');
 
-  // Talking, with a picture, and cutting her off.
   require('../app/sight.cjs').set(true);
   const line = new B.Line('SYSTEM', 'sonnet');
   assert.equal((await line.send(words)).total, 110);
@@ -129,7 +126,6 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   setTimeout(() => line.cancel(), 50);
   assert.equal((await line.send(words)).why, 'cut');
 
-  // Two requests with the same expired token renew it once. Only a refusal ends the sign-in.
   normal();
   valid = null;
   assert.deepEqual(await Promise.all([ask(), ask()]), ['ok', 'ok']);
@@ -145,7 +141,6 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   seen.refreshes = 0;
   assert.deepEqual([await ask(), seen.refreshes], ['ok', 0], 'reading the models after the sign-in already renewed it');
 
-  // At the limit nothing more is sent until the user asks. Other failures pass.
   const limit = 'subscription_sharing_usage_limit_exceeded';
   for (const [change, why] of [
     [{ fail: [429, limit] }, 'planLimit'],
@@ -179,7 +174,6 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   assert.equal(await P.signOut(), false);
   assert.equal(P.view().signedIn, false);
 
-  // A file that cannot be opened is kept when a new sign-in takes its place.
   fs.writeFileSync(FILE, 'torn');
   const at = require.resolve('../app/chatgpt.cjs');
   delete require.cache[at];

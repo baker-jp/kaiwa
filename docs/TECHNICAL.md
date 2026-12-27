@@ -6,7 +6,7 @@
 
 Claude Code with your own Claude plan is the tested path. Only Claude Code has been thoroughly tested.
 
-- **ChatGPT plan:** choose **ChatGPT (your plan)** in the settings, press **Continue with ChatGPT** and allow plan usage in your browser. Everything she thinks with then counts toward your plan or credits, which you can limit under [Manage usage](https://chatgpt.com/settings/usage). At the limit nothing more is sent until you press **Use it again**. Web search depends on the model and account. Tested only with a simulated service.
+- **ChatGPT plan:** choose **ChatGPT (your plan)** in the settings, press **Continue with ChatGPT** and allow plan usage in your browser. Everything she thinks with then counts toward your plan or credits, which you can limit under [Manage usage](https://chatgpt.com/settings/usage). At the limit nothing more is sent until you press **Use it again**. Web search depends on the model and account.
 - **API key:** Anthropic, OpenAI, Gemini, OpenRouter, Groq or DeepSeek.
 - **Local model:** Ollama or LM Studio.
 

@@ -36,7 +36,6 @@ async function view() {
   v.list.find(x => x.id === 'chatgpt').plan = { ...plan, models, paused: ['planLimit','ineligible'].includes(missing), problem: planErrors[missing] };
   return v;
 }
-// OpenAI sends the browser back here. The answer is the text of that tab.
 async function signedIn(q, send, changed) {
   let text;
   try {

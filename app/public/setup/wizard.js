@@ -24,7 +24,7 @@ export async function open(app, first) {
   const go = (at) => { if (at !== S.at) S.trail = [...S.trail, S.at].slice(-12); S.at = at; save(); draw(true); };
   const back = () => { S.at = S.trail.pop() || 'lang'; save(); draw(true); };
   const ctx = { app, info, S: () => S, save, go, back, toast, draw: (top_) => draw(top_), at: () => S.at, leave: (f) => leave.push(f), foot: (o) => bottom(o) };
-  const make = making(ctx); let known = Promise.resolve(); // the AI in use, asked again after its settings were open
+  const make = making(ctx); let known = Promise.resolve();
 
   function bottom({ next = '次へ', on, off = false, hint = '', noBack = false, extra = null } = {}) {
     const i = DOTS.findIndex(([k]) => k === S.at);

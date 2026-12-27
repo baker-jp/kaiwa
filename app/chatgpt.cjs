@@ -1,6 +1,5 @@
 'use strict';
 // Sign in with ChatGPT, and requests that use the plan: https://developers.openai.com/siwc/token-sharing-open-source
-// The tokens stay in this process and in data/chatgpt.session.
 const fs = require('fs'),
   path = require('path'),
   crypto = require('crypto'),
@@ -10,7 +9,6 @@ const DATA = process.env.KAIWA_DATA || require('./place.cjs')('data'),
 const AUTH = 'https://auth.openai.com',
   API = 'https://api.openai.com/v1',
   PLAN = 'chatgpt.tokens.use.direct';
-// OpenAI's answers after which only a new sign-in helps, and those after which nothing may be sent until the user asks.
 const ENDED = /^(invalid_grant|invalid_refresh_token|token_expired|refresh_token_(expired|invalidated|reused))$/,
   PAUSES = { subscription_sharing_usage_limit_exceeded: 'planLimit', subscription_sharing_user_not_eligible: 'ineligible' };
 const random = () => crypto.randomBytes(32).toString('base64url'),
@@ -58,9 +56,9 @@ const inTurn = (work) => {
   return done;
 };
 
-let offered = null, // the models of this account
-  attempt = null, // the sign-in that is open in the browser
-  blocked = null; // why the plan stopped answering; nothing is sent until the user tries again
+let offered = null,
+  attempt = null,
+  blocked = null;
 const usable = (s) => !!s.access && s.scopes.includes(PLAN),
   signedOut = ({ host, client, subject }) => ({ host, client, subject });
 const view = () => {
@@ -100,7 +98,6 @@ function begin(redirect) {
     code_challenge: crypto.createHash('sha256').update(attempt.verifier).digest('base64url'),
   })}`;
 }
-// Resolves to whether the plan can be used now.
 async function finish(params) {
   const mine = attempt;
   if (!mine || params.get('state') !== mine.state) throw problem('state');
@@ -127,7 +124,7 @@ async function finish(params) {
   });
   if (payload.nonce !== mine.nonce || (mine.subject && payload.sub !== mine.subject)) throw problem('identity');
   return inTurn((s) => {
-    if (s.client !== mine.client) throw problem('account'); // signed out meanwhile
+    if (s.client !== mine.client) throw problem('account');
     write({ host: mine.host, client, subject: payload.sub, email: payload.email, identity: t.id_token, ...tokens(t) });
     offered = blocked = null;
     return usable(read());
@@ -167,7 +164,6 @@ async function models() {
   const { models } = await (await request('/models', { signal: AbortSignal.timeout(12e3) })).json();
   return (offered = models.filter((m) => m.visibility === 'list').map((m) => m.slug));
 }
-// Forgets the account, so that another one can sign in. False if OpenAI did not confirm the end of the session.
 const signOut = () =>
   inTurn(async (s) => {
     const revoke = () =>

@@ -89,7 +89,6 @@ module.exports = function brainPanel(el) {
     finally { controls.forEach(x => x.disabled = false); }
   }
   const get = () => fetch('/brain-service', { cache: 'no-store' }).then(r => r.json());
-  // A sign-in ends in another window, and the plan can reach its limit during a talk.
   refresh = () => view && get().then(data => {
     if (!select.disabled && JSON.stringify(data) !== JSON.stringify(view)) load(data);
   }).catch(() => {});
