@@ -51,7 +51,7 @@ Talk into your mic and she answers out loud in Japanese. She remembers what you 
 <a id="start"></a>
 ## Start in three steps
 
-1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.2-alpha.exe` under **Assets**.
+1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.3-alpha.exe` under **Assets**.
 2. Run the installer. It’s unsigned, so Windows may warn you. If you’ve verified the source, choose **More info → Run anyway**.
 3. Open Kaiwa. Choose your language and downloads, then set up your AI, microphone, voice and character.
 
@@ -71,7 +71,7 @@ Video memory figures are estimates. Combined use of Voice and Best ear hasn’t 
 
 ## Make her your own
 
-Shape her personality with characters you like and dislike. Pick from 10 starter voices, bring your own Live2D model and choose a theme. Menus come in English and Japanese.
+Shape her personality with characters you like and dislike. Pick from 10 starter voices or train your own from a few clips, bring your own Live2D model and choose a theme. Menus come in English and Japanese.
 
 **Teach her new tricks.** Plugins let her do things of your own. Board games, dice, a countdown and Home Assistant are already in there to try.
 
@@ -104,6 +104,7 @@ Memories and API keys stay in `%LOCALAPPDATA%\Kaiwa`. **Keys are stored in plain
 - [x] **More sites and apps** than YouTube and Spotify
 - [x] **Bring your memories** over from ChatGPT, Claude or SillyTavern
 - [x] **More voices:** 10 to start with
+- [x] **Train your own voice** from a few clips
 - [x] **Android app** (experimental)
 
 **Next, in no fixed order**

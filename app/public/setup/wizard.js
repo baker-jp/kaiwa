@@ -1,5 +1,5 @@
 // The first start, one thing per step. It lies over the app and uses its colours. The text here is Japanese; its English is in english.js (block SETUP).
-import { making } from './make.js';
+import { making } from './make.js'; import { trainer } from './train.js';
 export function h(tag, a = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(a || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list' && k !== 'translate') e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat(9).filter((x) => x != null && x !== false)); return e; }
 export const own = (tag, a, ...kids) => h(tag, { ...a, translate: 'no' }, ...kids); // names and what an AI wrote: never translated
 export const post = async (u, b, signal) => { const r = await fetch('/setupapi/' + u, b && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal }); if (!r.ok) throw Error(r.status); return r.json(); };
@@ -110,7 +110,7 @@ export async function open(app, first) {
         if (!v.list.length && info.parts?.on && info.parts.l.includes('voice')) say.textContent = '声をダウンロードしています。終わると、ここに並びます。先に進んでも大丈夫です。'; else if (!v.list.length && !part('voice')?.have) say.replaceChildren('声がまだありません。', h('a', { href: 'https://aivis-project.com/', target: '_blank', rel: 'noreferrer' }, 'AivisSpeech'), ' は無料で、ふつうのパソコンでも動きます。入れてから Kaiwa を開き直すと、ここに並びます。'); else say.textContent = !v.list.length ? '声がまだありません。あとで設定から選べます。' : app.st().voice === 'loading' ? '声を準備中です。少し待ってください。' : '押すと、ひとこと聞けます。';
       };
       const pick = (id) => { app.audio(); const same = id === (chosen ?? app.voices()?.now); chosen = id; if (same) post('hear', {}).catch(() => {}); else app.set({ voice: id }); paint(); };
-      page.append(...heading('声'), say, list, others); bottom(); if (!app.voices()) say.textContent = '声を読みこんでいます…'; app.send({ t: 'voices' }); paint(); const t = setInterval(paint, 400), again = setInterval(() => { if (!app.voices()?.list.length) app.send({ t: 'voices' }); }, 5000); ctx.leave(() => { clearInterval(t); clearInterval(again); });
+      const mine = h('details', {}, h('summary', {}, '自分の声を作る'), trainer((id) => { chosen = id; app.set({ voice: id }); app.send({ t: 'voices' }); paint(); })); page.append(...heading('声'), say, list, mine, others); bottom(); if (!app.voices()) say.textContent = '声を読みこんでいます…'; app.send({ t: 'voices' }); paint(); const t = setInterval(paint, 400), again = setInterval(() => { if (!app.voices()?.list.length) app.send({ t: 'voices' }); }, 5000); ctx.leave(() => { clearInterval(t); clearInterval(again); });
     },
     who() {
       const name = app.cfg().card?.name || 'ハル', hers = name === 'ハル';

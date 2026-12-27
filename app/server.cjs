@@ -532,7 +532,7 @@ function message(m) {
 }
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', wav: 'audio/wav', woff2: 'font/woff2', ogg: 'audio/ogg' };
 const OK = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
-let imports;
+let imports, training = false;
 const server = http.createServer(async (q, s) => { // only this PC's own page may talk to it
   const send = (code, body, type = 'application/json') => { s.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache' }); s.end(body); };
   try {
@@ -550,6 +550,14 @@ const server = http.createServer(async (q, s) => { // only this PC's own page ma
       drop('new'); if (stash) stash.dead = true; stash = line = helper = able = null; talked = 0;
       look(call ? 'listening' : 'idle'); tx(status());
     });
+    if (p === '/voice-train') { // his own recordings become a voice; Iro checks the name
+      const I = require('./iro.cjs'), no = (code, error) => { q.resume(); send(code, JSON.stringify({ error })); }; if (q.method !== 'POST' || !q.headers.origin || q.headers['content-type'] !== 'application/octet-stream') return no(403);
+      if (!I.ready()) return no(409, '先に「声」をダウンロードしてください。'); if (call) return no(409, '先に電話を切ってください。'); if (training) return no(409, 'もう一つの声を作っています。'); training = true;
+      try {
+        const l = []; let size = 0; for await (const c of q) { if ((size += c.length) > 11.6e6) return no(413); l.push(c); } const b = Buffer.concat(l), n = (u.searchParams.get('n') || '').split(',').map(Number); if (!n.length || n.length > 300 || n.some((x) => !Number.isInteger(x) || x < 24000) || n.reduce((a, x) => a + x, 0) * 2 !== size) return no(400);
+        let at = 0; const name = await I.train(n.map((x) => b.subarray(at, at += x * 2)), u.searchParams.get('name')); if (!name) return no(500); sendVoices(); return send(200, JSON.stringify({ id: 'iro:' + name }));
+      } catch (e) { console.error(e); return no(500); } finally { training = false; }
+    }
     if (p === '/voice-sample') return calibration.request(q, send, () => call);
     if (p === '/clicks') { const D = path.join(ROOT, 'public/sfx/keys'), o = {}; try { for (const x of fs.readdirSync(D)) if (/^\d+$/.test(x)) { const n = fs.readdirSync(path.join(D, x)).filter((f) => /^\d+\.wav$/.test(f)).length; if (n) o[x] = n; } } catch { /* only the built-in ones */ } return send(200, JSON.stringify(o)); }
     if (p === '/scenes') return send(200, JSON.stringify(SC.list())); if (p.startsWith('/scenes/')) { const f = SC.read(p.slice(8)); return f ? send(200, f, 'image/jpeg') : send(404, ''); }

@@ -1,6 +1,6 @@
 'use strict';
 // Her main voice: Irodori-TTS v5 on the graphics card. Any voice from half a minute of sound; the feeling is written in front of the words. Every phrase goes on from the one before it, so a cut sentence still sounds like one breath.
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process'), { Speech, HOME, EXE } = require('./speech.cjs'), Acts = require('./acts.cjs'), { Soft } = require('./soft.cjs');
+const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process'), { Speech, HOME, EXE } = require('./speech.cjs'), Acts = require('./acts.cjs'), { Soft } = require('./soft.cjs');
 const RATE = 48000, DIR = path.join(HOME, 'voices'), FINE = 'irodori-mf.gguf', MODEL = process.env.KAIWA_HOME || fs.existsSync(path.join(HOME, 'models', FINE)) ? FINE : 'irodori.gguf', RECIPE = 5; // RECIPE: raise it when the same words should be made anew
 /* How she says it, in the words the model was taught with. */
 const TAG = { neutral: 'casual, conversational', happy: 'cheerful, bright, animated', laugh: 'amused, laughing through speech', tease: 'playful, teasing', surprised: 'astonished, animated', sad: 'gentle, melancholic, quiet', angry: 'annoyed, indignant', shy: 'bashful, flustered, hesitant', think: 'thoughtful, hesitant' };
@@ -16,6 +16,15 @@ const fileOf = (n) => { const g = path.join(DIR, n + '.voice.gguf'), w = path.jo
 const can = () => S.can() && names().length > 0;
 const mark = (n) => { try { const s = fs.statSync(fileOf(n)); return crypto.createHash('sha1').update(`${RECIPE}|${MODEL}|${steps}|${s.size}|${Math.round(s.mtimeMs)}|${moodsOf(n).map((m) => m + Math.round(fs.statSync(path.join(moodDir(n), m + '.voice.gguf')).mtimeMs)).join()}`).digest('hex').slice(0, 8); } catch { return '0'; } };
 const learn = (n) => new Promise((r) => { const f = path.join(DIR, n + '.voice.gguf'); if (fileOf(n) === f) return r(true); const p = spawn(EXE, ['voice', S.model, path.join(DIR, n + '.wav'), f], { windowsHide: true, stdio: 'ignore' }); p.on('exit', (c) => r(c === 0)); p.on('error', () => r(false)); }); // a dropped-in recording is read once (about ten seconds)
+/* A voice from someone's own recordings (48 kHz, 16-bit, mono). → the name it got, or null. The recordings are gone afterwards. */
+async function train(clips, want) {
+  const n0 = String(want || '').normalize('NFC').replace(/[<>:"/\\|?*=~\x00-\x1f]/g, '').replace(/^[. ]+|[. ]+$/g, '').slice(0, 30) || 'My voice', had = new Set(names().map((x) => x.toLowerCase())); let n = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n0) ? n0 + ' voice' : n0; for (let i = 2; had.has(n.toLowerCase()); i++) n = `${n0} ${i}`;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kaiwa-voice-')), files = clips.map((c, i) => { const f = path.join(tmp, i + '.wav'); fs.writeFileSync(f, wav(c)); return f; }), out = path.join(tmp, 'v.voice.gguf');
+  try {
+    const ok = await new Promise((r) => { const p = spawn(EXE, ['voice', S.model, ...files, out], { windowsHide: true, stdio: 'ignore' }), t = setTimeout(() => p.kill(), 10 * 60e3); p.on('exit', (c) => { clearTimeout(t); r(c === 0); }); p.on('error', () => { clearTimeout(t); r(false); }); });
+    if (!ok || !fs.existsSync(out)) return null; const to = path.join(DIR, n + '.voice.gguf'); fs.copyFileSync(out, to + '.part'); fs.renameSync(to + '.part', to); return n;
+  } finally { for (const f of [...files, out]) fs.rmSync(f, { force: true }); try { fs.rmdirSync(tmp); } catch { /* Windows clears it */ } }
+}
 async function on(n) { if (n && n !== name) { name = n; ctx = null; S.fails = 0; } if (!name || !names().includes(name)) return false; await learn(name); if (S.starting) await S.starting; if (S.up && held.get(name)?.at !== stamp(name)) S.off(); return S.on(); }
 const swap = (n) => { if (!S.up || !held.has(n) || held.get(n).at !== stamp(n)) return false; if (n !== name) { name = n; ctx = null; } return true; }; // to another loaded voice, at once
 function off() { S.off(); ctx = null; }
@@ -42,4 +51,4 @@ async function say(text, { look = null, way = null, first = false, speed = 1, tu
   for (let k = 0; box && k < 2 && r.type === 'end' && live() && broken(Buffer.concat(all)) && left(c) > 0.8; k++) { const old = [all, box, n]; all = []; box = []; n = 0; const q = await go(); if (q.type !== 'end' || !n) [all, box, n] = old; stats.again++; }
   if (r.type === 'cancelled' || !live()) return null; for (const b of box || []) { played(c, b); put(wav(soft.run(Buffer.from(b)))); } if (n && broken(Buffer.concat(all))) stats.broken++; stats.all++; if (r.type !== 'end') return n ? true : false; if (turn != null && ctx === c) heard(turn, t, Buffer.concat(all), k, line.way); return true;
 }
-module.exports = { stats, moodsOf, moodDir, can, on, off, say, heard, names, swap, quality, steps: () => steps, fileOf, mark, wav, TAG, RATE, up: () => S.up, now: () => name, pid: () => S.proc?.pid, watch: (f) => { S.note = f; }, why: () => S.why };
+module.exports = { train, ready: () => S.can(), stats, moodsOf, moodDir, can, on, off, say, heard, names, swap, quality, steps: () => steps, fileOf, mark, wav, TAG, RATE, up: () => S.up, now: () => name, pid: () => S.proc?.pid, watch: (f) => { S.note = f; }, why: () => S.why };
