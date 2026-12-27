@@ -64,7 +64,7 @@ export async function open(app, first) {
     },
     ai() { // Claude by the plan he has, a key of another service, or one that runs on this computer
       const how = S.brain ||= !info.use || info.use === 'claude' ? 'claude' : 'other', pick = (k) => { S.brain = k; save(); draw(); };
-      page.append(...heading('どのAIで考えますか', '相手の頭になるAIです。あとで設定から変えられます。'), h('div', { class: 'su-two' }, choice('Claude のプランで', 'Claude Pro や Max の月額だけで話せます。キーは要りません。', () => pick('claude'), { k: 'claude', on: how === 'claude' }), choice('ほかのAIで', 'OpenAI、Gemini、OpenRouter などのキー。または、このパソコンの中で動く無料のAI。', () => pick('other'), { k: 'other', on: how === 'other' })));
+      page.append(...heading('どのAIで考えますか', '相手の頭になるAIです。あとで設定から変えられます。'), h('div', { class: 'su-two' }, choice('Claude のプランで', 'Claude Pro や Max の月額だけで話せます。キーは要りません。', () => pick('claude'), { k: 'claude', on: how === 'claude' }), choice('ほかのAIで', 'ChatGPT のプラン、OpenAI、Gemini、OpenRouter などのキー。または、このパソコンの中で動く無料のAI。', () => pick('other'), { k: 'other', on: how === 'other' })));
       if (how === 'other') { page.append(h('div', { class: 'su-panel su-brain' }, app.brain())); return bottom({ hint: '「これにする」を押してから、次へ進んでください。' }); }
       const say = h('div', { class: 'su-state', role: 'status' }), WHY = { none: 'Claude Code がまだありません。Claude のプランで話すための、公式の小さなプログラムです。', auth: 'Claude にサインインしていません。', net: '返事がありません。インターネットを確かめてから、もう一度試してください。', limit: '使える量を使い切っています。時間をおいてから、もう一度試してください。', fail: 'AIから返事がありませんでした。もう一度試してください。' }; let turn = 0;
       const check = async (quiet) => { const my = ++turn;

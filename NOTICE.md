@@ -2,7 +2,7 @@
 
 Kaiwa's own code is under the MIT licence (LICENSE.txt). It comes with, or downloads, the work of others:
 
-**In the program:** Electron and Node.js (MIT and others), sherpa-onnx (Apache 2.0) with ONNX Runtime (MIT), PixiJS and pixi-sound (MIT), untitled-pixi-live2d-engine (MIT), chess.js (BSD-2), ws, fflate, htmlparser2, ipaddr.js, pngjs, stream-json, yauzl (MIT and BSD), robots-parser (MIT), Silero VAD (MIT). Their licence texts are in `node_modules` and next to `Kaiwa.exe`.
+**In the program:** Electron and Node.js (MIT and others), sherpa-onnx (Apache 2.0) with ONNX Runtime (MIT), PixiJS and pixi-sound (MIT), untitled-pixi-live2d-engine (MIT), chess.js (BSD-2), ws, fflate, htmlparser2, ipaddr.js, jose, pngjs, stream-json, yauzl (MIT and BSD), robots-parser (MIT), Silero VAD (MIT). Their licence texts are in `node_modules` and next to `Kaiwa.exe`.
 
 **Colour themes:** the palettes come from Monkeytype (https://monkeytype.com) and the people who sent them in there.
 

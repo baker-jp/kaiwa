@@ -6,6 +6,7 @@
 
 Claude Code with your own Claude plan is the tested path. Only Claude Code has been thoroughly tested.
 
+- **ChatGPT plan:** choose **ChatGPT (your plan)** in the settings, press **Continue with ChatGPT** and allow plan usage in your browser. Everything she thinks with then counts toward your plan or credits, which you can limit under [Manage usage](https://chatgpt.com/settings/usage). At the limit nothing more is sent until you press **Use it again**. Web search is not available. Tested only with a simulated service.
 - **API key:** Anthropic, OpenAI, Gemini, OpenRouter, Groq or DeepSeek.
 - **Local model:** Ollama or LM Studio.
 
@@ -41,7 +42,7 @@ Local speech recognition and voice synthesis incur no AI API fees. Shared screen
 
 ## Data and controls
 
-Recognition and synthesis run locally. The selected AI receives transcripts, matching memories and shared images. With pictures switched off, `sight.cjs` removes every image before a request leaves the program. Memories and **plain-text keys** live in `%LOCALAPPDATA%\Kaiwa`. Keep that directory out of bug reports.
+Recognition and synthesis run locally. The selected AI receives transcripts, matching memories and shared images. With pictures switched off, `sight.cjs` removes every image before a request leaves the program. Memories and **plain-text keys** live in `%LOCALAPPDATA%\Kaiwa`. The ChatGPT sign-in is in `chatgpt.session` there, encrypted for your Windows account. Keep that directory out of bug reports.
 
 Kaiwa is built not to press Enter, delete, send or buy for you. Plugins start disabled. Chess is one example. See [plugins](../PLUGINS.md), [games](../GAMES.md) and [third-party licences](../NOTICE.md).
 
@@ -56,6 +57,7 @@ npm run page     # builds the pages from *.src.js
 npm start        # then open the address it prints in Chrome or Edge
 npm run window   # the same in its own window
 npm run installer
+node ../test/chatgpt.cjs   # the ChatGPT plan with a pretend OpenAI
 ```
 
 Run from source, settings, memories and downloads stay in `app/` (`data/`, `models/`, `avatars/`). In `app/`, `server.cjs` runs the call, `app.src.js` is the page, `setup/` and `public/setup/` are the first start, `phone/` is the phone line and its Android app (experimental).
