@@ -62,6 +62,10 @@ Shape her personality with characters you like and dislike. Pick from 10 starter
 2. Give [PLUGINS.md](PLUGINS.md) to ChatGPT, Claude or another AI and say what you want. Put the files it makes into a new folder there. You can also write them yourself.
 3. Restart Kaiwa and turn the plugin on. Only use ones you trust: a plugin can do anything a normal program can.
 
+## Call her from your phone (Android, experimental)
+
+Open **Settings → PC → Call her from your phone** and scan the QR code to get the app and pair it. Your PC does the work, so it has to be on with Kaiwa running, and the phone has to be on the same Wi-Fi. Away from home you need a private connection such as Tailscale. This hasn’t been tested on a real phone from a fresh install yet. There is no iPhone app.
+
 ## Privacy
 
 Speech recognition and voice synthesis run on your PC. Your chosen AI receives your words as text, relevant memories and any images you share. While PC control or activity comments are on, it can also receive window names and text.
