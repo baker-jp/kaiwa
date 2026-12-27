@@ -110,6 +110,8 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   else assert.equal(fs.statSync(FILE).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify([S.view(), await plan()]), /secret|eyJ/, 'the page never gets a token');
 
+  assert.deepEqual((await plan()).models, ['listed'], 'the settings offer the models of the account');
+
   // Talking, with a picture, and cutting her off.
   require('../app/sight.cjs').set(true);
   const line = new B.Line('SYSTEM', 'sonnet');
@@ -126,7 +128,7 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
   // Two requests with the same expired token renew it once. Only a refusal ends the sign-in.
   normal();
   valid = null;
-  await Promise.all([P.models(), P.models()]);
+  assert.deepEqual(await Promise.all([ask(), ask()]), ['ok', 'ok']);
   assert.equal(seen.refreshes, 1);
   valid = null;
   openai.refresh = 'busy';
@@ -155,7 +157,10 @@ const settings = (body, o) => real(origin + '/brain-service', { method: 'POST', 
     const sent = seen.talks.length,
       stops = why === 'planLimit' || why === 'ineligible';
     assert.deepEqual([await ask(), seen.talks.length - sent], stops ? [why, 0] : ['ok', 1]);
-    if (stops) assert.equal((await plan()).paused, true);
+    if (stops) {
+      const { paused, models } = await plan();
+      assert.deepEqual([paused, models], [true, ['listed']]);
+    }
     await act('retry');
     assert.equal(await ask(), 'ok');
   }

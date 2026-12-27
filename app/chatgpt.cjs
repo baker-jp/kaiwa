@@ -58,7 +58,8 @@ const inTurn = (work) => {
   return done;
 };
 
-let attempt = null, // the sign-in that is open in the browser
+let offered = null, // the models of this account
+  attempt = null, // the sign-in that is open in the browser
   blocked = null; // why the plan stopped answering; nothing is sent until the user tries again
 const usable = (s) => !!s.access && s.scopes.includes(PLAN),
   signedOut = ({ host, client, subject }) => ({ host, client, subject });
@@ -128,7 +129,7 @@ async function finish(params) {
   return inTurn((s) => {
     if (s.client !== mine.client) throw problem('account'); // signed out meanwhile
     write({ host: mine.host, client, subject: payload.sub, email: payload.email, identity: t.id_token, ...tokens(t) });
-    blocked = null;
+    offered = blocked = null;
     return usable(read());
   });
 }
@@ -162,8 +163,9 @@ async function request(route, options) {
   return r;
 }
 async function models() {
+  if (offered) return offered;
   const { models } = await (await request('/models', { signal: AbortSignal.timeout(12e3) })).json();
-  return models.filter((m) => m.visibility === 'list').map((m) => m.slug);
+  return (offered = models.filter((m) => m.visibility === 'list').map((m) => m.slug));
 }
 // Forgets the account, so that another one can sign in. False if OpenAI did not confirm the end of the session.
 const signOut = () =>
@@ -175,7 +177,7 @@ const signOut = () =>
       );
     const revoked = !s.refresh || (await revoke()) || (await new Promise((r) => setTimeout(r, 500)).then(revoke));
     write({ host: s.host });
-    attempt = blocked = null;
+    offered = attempt = blocked = null;
     return revoked;
   });
 module.exports = { view, retry, begin, finish, request, failure, models, signOut };

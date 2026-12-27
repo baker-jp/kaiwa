@@ -26,8 +26,10 @@ module.exports = function brainPanel(el) {
     fields.append(note(plan ? '会話と記憶と、見せた画面が OpenAI へ送られ、ChatGPT プランの利用枠を使います。API キーは要りません。' : local ? '先にサーバーを動かして、モデルを読みこんでください。返事が遅い時は、小さいモデルに。'
       : '会話と記憶と、見せた画面がそこへ送られます。使った分だけお金がかかります。ChatGPT Plus などの月額とは別です。'));
     url = input(s.url, 'https://example.com/v1');
-    model = input(s.model, 'モデルの ID');
-    small = input(s.small, '上と同じ');
+    const choose = (value, same = []) => el('select', {}, ...same,
+      ...[...new Set([value, ...plan.models])].filter(Boolean).map(id => el('option', { value: id, textContent: id, selected: id === value })));
+    model = plan ? choose(s.model) : input(s.model, 'モデルの ID');
+    small = plan ? choose(s.small, [el('option', { value: '', textContent: '上と同じ' })]) : input(s.small, '上と同じ');
     key = el('input', { type: 'password', autocomplete: 'off', spellcheck: false });
     clear = el('input', { type: 'checkbox' });
     if (s.id === 'custom') {
@@ -38,13 +40,15 @@ module.exports = function brainPanel(el) {
       key.placeholder = s.hasKey && url.value === s.url && !clear.checked ? '保存してある（入れると変わる）' : 'キーを入れる';
     }
     hint();
-    if (plan) fields.append(account(plan));
-    else fields.append(label('API キー' + (s.optional ? '（なくてもいい）' : ''), key),
+    if (plan) {
+      fields.append(account(plan));
+      if (plan.problem && !plan.paused) return;
+    } else fields.append(label('API キー' + (s.optional ? '（なくてもいい）' : ''), key),
       note('キーは、このパソコンの中のファイルにだけ残ります。'));
     fields.append(label('話すモデル', model),
       note('画面を見せるなら、画像が分かるモデルにしてください。'));
     const advanced = el('details', { open: !!s.small }, el('summary', { textContent: 'くわしい設定' }),
-      label('軽い仕事のモデル', small), note('翻訳、記憶、節約モードで使います。空なら、話すモデルと同じ。'));
+      label('軽い仕事のモデル', small), note('翻訳、記憶、節約モードで使います。' + (plan ? '' : '空なら、話すモデルと同じ。')));
     if (s.hasKey && s.optional) {
       clear.onchange = hint;
       advanced.append(el('label', {}, clear, ' 保存したキーを消す'));

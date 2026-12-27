@@ -30,9 +30,10 @@ const planErrors = {
   ineligible: 'このアカウントでは ChatGPT プランを使えません。',
   storage: '保存した ChatGPT のサインインを開けません。もう一度サインインしてください。'
 };
-function view() {
+async function view() {
+  const models = await Plan.models().catch(() => []);
   const v = S.view(), { missing, ...plan } = Plan.view();
-  v.list.find(x => x.id === 'chatgpt').plan = { ...plan, paused: ['planLimit','ineligible'].includes(missing), problem: planErrors[missing] };
+  v.list.find(x => x.id === 'chatgpt').plan = { ...plan, models, paused: ['planLimit','ineligible'].includes(missing), problem: planErrors[missing] };
   return v;
 }
 // OpenAI sends the browser back here. The answer is the text of that tab.
@@ -70,7 +71,7 @@ async function probe(s, role) {
 }
 async function handle(q, send, changed) {
   const reply = o => send(200, JSON.stringify(o));
-  if (q.method === 'GET') return reply(view());
+  if (q.method === 'GET') return reply(await view());
   if (q.method !== 'POST' || !q.headers.origin || q.headers['content-type'] !== 'application/json') return send(403, '{}');
   try {
     let bytes = 0, chunks = [];
@@ -80,11 +81,11 @@ async function handle(q, send, changed) {
     }
     const v = JSON.parse(Buffer.concat(chunks));
     if (v.action === 'signin') return reply({ url: Plan.begin(`http://127.0.0.1:${q.socket.localPort}/auth/callback`), message: 'ブラウザで続けてください。' });
-    if (v.action === 'retry') { Plan.retry(); return reply({ view: view(), message: 'また話せます。' }); }
+    if (v.action === 'retry') { Plan.retry(); return reply({ view: await view(), message: 'また話せます。' }); }
     if (v.action === 'signout') {
       const revoked = await Plan.signOut();
       if (S.of().id === 'chatgpt') { B.switchTo(S.of()); changed(); }
-      return reply({ view: view(), message: revoked ? 'サインアウトしました。' : 'このパソコンではサインアウトしました。ChatGPT の設定でも Kaiwa を外してください。' });
+      return reply({ view: await view(), message: revoked ? 'サインアウトしました。' : 'このパソコンではサインアウトしました。ChatGPT の設定でも Kaiwa を外してください。' });
     }
     const s = S.candidate(v);
     if (s.error) return reply({ message: s.error });
@@ -97,7 +98,7 @@ async function handle(q, send, changed) {
     if (v.action !== 'save') return send(400, '{}');
     B.switchTo(s);
     changed();
-    reply({ view: view(), message: S.name() + ' に変えました。' });
+    reply({ view: await view(), message: S.name() + ' に変えました。' });
   } catch { reply({ message: 'うまくいきませんでした。設定を見てください。' }); }
 }
 module.exports = { handle, signedIn, errors, planErrors };
