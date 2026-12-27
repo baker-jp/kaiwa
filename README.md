@@ -10,7 +10,20 @@
 
 Talk into your mic and she answers out loud in Japanese. She remembers what you talked about last time.
 
+![Mao gets thrown across the desktop, bounces and gets back up](docs/images/toss.gif)
+
+| She hops onto your windows | Play chess with her |
+| :---: | :---: |
+| ![Mao flips onto a window and sits on it](docs/images/window.gif) | ![A game of chess with Mao](docs/images/chess.gif) |
+
+<sub>Demo on a drawn desktop. To see her sit and swing her arms like this, turn on **Move arms and legs automatically** in the look settings. Chess is an extra you can switch on in the settings.</sub>
+
+<details>
+<summary>See the full call window</summary>
+
 ![Mao answering a message in Japanese](docs/images/conversation.png)
+
+</details>
 
 ## On a call
 
