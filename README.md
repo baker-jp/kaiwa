@@ -10,11 +10,15 @@
 
 Talk into your mic and she answers out loud in Japanese. She remembers what you talked about last time.
 
-![Mao gets thrown across the desktop, bounces and gets back up](docs/images/toss.gif)
+<img src="docs/images/toss.gif" alt="Mao gets thrown across the desktop, bounces and gets back up" width="100%">
 
-| She hops onto your windows | Play chess with her |
-| :---: | :---: |
-| ![Mao flips onto a window and sits on it](docs/images/window.gif) | ![A game of chess with Mao](docs/images/chess.gif) |
+<table>
+<tr><th width="50%">She hops onto your windows</th><th width="50%">Play chess with her</th></tr>
+<tr>
+<td><img src="docs/images/window.gif" alt="Mao flips onto a window and sits on it" width="100%"></td>
+<td><img src="docs/images/chess.gif" alt="A game of chess with Mao" width="100%"></td>
+</tr>
+</table>
 
 <sub>Demo on a drawn desktop. To see her sit and swing her arms like this, turn on **Move arms and legs automatically** in the look settings. Chess is an extra you can switch on in the settings.</sub>
 
@@ -90,16 +94,34 @@ Memories and API keys stay in `%LOCALAPPDATA%\Kaiwa`. **Keys are stored in plain
 <a id="next"></a>
 ## Roadmap and help
 
-Planned, in no fixed order:
+**Done**
 
-- **Minecraft** together
-- **3D characters**, next to Live2D
-- **Any language**, not only Japanese
-- **Webcam support**
-- **Easier plugins.** Add your own with one click. Today they go into a [folder](PLUGINS.md).
-- **Phone app**, tested and finished
-- **Better chess**
-- **Tests on more PCs**
+- [x] **One-click installer,** no terminal and no Node.js needed
+- [x] **Desktop mode:** she walks around, sits on your windows and can be thrown
+- [x] **Plugins,** so anyone can add something she can do
+- [x] **Chess** and other games
+- [x] **Bigger jobs on the PC,** in several steps
+- [x] **More sites and apps** than YouTube and Spotify
+- [x] **Bring your memories** over from ChatGPT, Claude or SillyTavern
+- [x] **More voices:** 10 to start with
+- [x] **Android app** (experimental)
+
+**Next, in no fixed order**
+
+- [ ] **Minecraft** together
+- [ ] **3D characters**, next to Live2D
+- [ ] **Any language**, not only Japanese
+- [ ] **Webcam support**
+- [ ] **Easier plugins.** Add your own with one click. Today they go into a [folder](PLUGINS.md).
+- [ ] **Phone app**, tested and finished
+- [ ] **Better chess**
+- [ ] **Tests on more PCs**
+- [ ] **Mac and Linux**
+- [ ] **No headphones needed:** she can tell her own voice from yours
+- [ ] **Immersion logs** of what you watched, read and listened to
+- [ ] **Social media:** go through X together and explain posts and slang
+- [ ] **Cooking** together, step by step
+- [ ] **Maybe a browser extension and an Anki add-on**
 
 [Report a problem](https://github.com/baker-jp/kaiwa/issues) with your PC specs and steps to reproduce it. Leave out keys and private conversations.
 
