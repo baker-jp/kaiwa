@@ -1,0 +1,17 @@
+'use strict'; // Which phones may call her, and the little program that waits for them (door.cjs), also after a restart of the PC. Everything here only happens when he switches it on.
+const fs = require('fs'), path = require('path'), os = require('os'), C = require('crypto'), { spawn } = require('child_process'), { id } = require('./line.cjs');
+const AT = require('../place.cjs'); const code = () => { const h = C.createHash('sha1'); for (const f of ['door.cjs', 'line.cjs', 'small.cjs', 'homes.cjs']) h.update(fs.readFileSync(path.join(__dirname, f))); return h.digest('hex').slice(0, 12); };
+class Phones {
+  constructor({ data, port, dry }) { this.f = path.join(data, 'phone.json'); this.port = port; this.dry = dry; this.start = path.join(process.env.APPDATA || os.homedir(), 'Microsoft/Windows/Start Menu/Programs/Startup', `Kaiwa phone ${port}.vbs`); }
+  get b() { try { return JSON.parse(fs.readFileSync(this.f, 'utf8')); } catch { return { on: false, l: [] }; } }
+  keep(b) { fs.writeFileSync(this.f + '.part', JSON.stringify(b, null, 1)); fs.renameSync(this.f + '.part', this.f); }
+  open() { // runs on by itself, so she can also be called while her window is closed. A second one ends at once
+    if (!this.b.on || this.dry) return; let was = ''; try { was = fs.readFileSync(path.join(path.dirname(this.f), 'phone-door.txt'), 'utf8'); } catch { /* an old one, or none */ } if (was !== code() && !this.renew && !this.tried) { this.renew = true; this.keep({ ...this.b, on: false }); /* after an update the old one ends by itself within two seconds */ setTimeout(() => { this.keep({ ...this.b, on: true }); this.tried = true; this.open(); this.renew = false; }, 2600); return; }
+    const e = require('../place.cjs').env(); delete e.KAIWA_AGAIN; spawn(process.execPath, [path.join(__dirname, 'door.cjs'), String(this.port)], { cwd: path.join(__dirname, '..'), detached: true, stdio: 'ignore', windowsHide: true, env: e }).unref();
+  }
+  set(on) { const b = this.b; b.on = !!on; this.keep(b); if (!this.dry) try { if (on) fs.writeFileSync(this.start, AT.installed ? `\uFEFFSet s = CreateObject("WScript.Shell")\r\nSet e = s.Environment("Process")\r\ne("ELECTRON_RUN_AS_NODE") = "1"\r\ne("KAIWA_HOME") = "${AT.HOME}"\r\ns.Run """${process.execPath}"" ""${path.join(__dirname, 'door.cjs')}"" ${this.port}", 0, False\r\n` : `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${path.join(__dirname, 'door.cjs')}"" ${this.port}", 0, False\r\n`, AT.installed ? 'utf16le' : 'latin1'); else if (fs.existsSync(this.start)) fs.unlinkSync(this.start); } catch { /* no start-up folder: it then waits only while she has been opened once */ } if (on) setTimeout(() => this.open(), 2500); }
+  fresh() { const b = this.b; b.l = b.l.filter((x) => x.used); b.l.push({ key: C.randomBytes(16).toString('base64url'), until: Date.now() + 20 * 60e3 }); this.keep(b); } // a code is good for one phone and twenty minutes
+  drop(k) { const b = this.b; b.l = b.l.filter((x) => id(Buffer.from(x.key, 'base64url')) !== k); this.keep(b); }
+  view() { const b = this.b, now = b.l.find((x) => !x.used && Date.now() < x.until), { homes } = require('./homes.cjs'), ip = homes()[0]; return { on: b.on || !!this.renew, url: (b.on || this.renew) && now && ip ? `http://${ip}:${this.port + 10}/#${now.key}` : '', away: homes().some((x) => /^100\./.test(x)), app: fs.existsSync(path.join(__dirname, 'kaiwa.apk')), l: b.l.filter((x) => x.used).map((x) => ({ id: id(Buffer.from(x.key, 'base64url')), name: x.name, seen: x.seen })) }; }
+}
+module.exports = { Phones, code };

@@ -1,0 +1,9 @@
+{
+  "name": "二十面ダイス",
+  "description": "ゲーム用の二十面ダイスを振る。",
+  "version": "1.0",
+  "permissions": ["instant", "ai", "speak"],
+  "orders": [
+    { "action": "roll", "phrase": "二十面振って", "ai": "二十面ダイスを振る" }
+  ]
+}

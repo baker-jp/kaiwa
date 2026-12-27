@@ -1,0 +1,32 @@
+#gamePanel{position:absolute;z-index:3;top:76px;right:clamp(8px,3vw,32px);width:min(476px,94vw,calc(100dvh - 220px));min-width:min(320px,94vw);max-height:calc(100dvh - 166px);overflow:auto;padding:14px 18px 18px;border-radius:18px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 44px #0003;font-size:14px}
+#gamePanel :is(button,select){font:inherit;border:0;color:inherit;background:var(--bg2);padding:5px 10px;border-radius:10px;cursor:pointer}
+#gamePanel :is(.gameActions>button,select):not(.primary){border:1px solid var(--line);min-height:36px}
+#gamePanel .gameActions>.primary{min-height:36px;padding:5px 16px}
+#gamePanel .gameTitle>button{background:none;color:var(--dim);min-height:36px}
+#gamePanel :is(button,select):hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--pink)}
+#gamePanel :is(small,summary){color:var(--dim);font-size:13px}
+#gamePanel summary{cursor:pointer}
+#gamePanel strong{font-size:18px}
+#gamePanel .primary{background:var(--pink);color:var(--on);font-weight:bold}
+#gamePanel .gameTitle,#gamePanel .gameActions,#gamePanel .gameHand{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0}
+#gamePanel .gameTitle{justify-content:space-between}
+#gamePanel .gameHand button{padding:2px 7px}
+.gameGrid{display:grid;grid-template-columns:18px repeat(var(--n),1fr);container-type:inline-size;align-items:center;user-select:none;text-align:center;color:var(--dim);font:12px/18px system-ui}
+#gamePanel .gameGrid button{aspect-ratio:1;position:relative;display:grid;place-items:center;width:100%;padding:0;background:#e8c68f;border-radius:0;border:0.5px solid #4c352655;line-height:1}
+#gamePanel .gameGrid button:disabled{cursor:default;opacity:1}
+#gamePanel .gameGrid.chess button{background:#f3e7d6;border:none}
+#gamePanel .gameGrid.chess button.dark{background:#a47c6d}
+#gamePanel .gameGrid.othello button{background:#48917b}
+#gamePanel .gameGrid i{font:normal 9.5cqw/1 'Segoe UI Symbol',serif;color:#26202a}
+#gamePanel .chess .first{color:white;text-shadow:0 1px 2px #211927;-webkit-text-stroke:1px #352538}
+#gamePanel .shogi i{font:bold 6.5cqw/1.15 'Yu Mincho',serif;clip-path:polygon(50% 0,90% 10%,100% 100%,0 100%,10% 10%);padding:0.9cqw 1cqw 0.4cqw;background:#ffdf9f}
+#gamePanel .shogi .down{transform:rotate(180deg)}
+#gamePanel .shogi .promoted{color:#a32722}
+#gamePanel :is(.gomoku,.othello) i{border-radius:50%;background:#22212a;box-shadow:0 1px 3px #0005;width:81%;aspect-ratio:1}
+#gamePanel :is(.gomoku,.othello) .second{background:#fffaf1}
+#gamePanel .gameGrid .last{outline:2px solid #fff07e;outline-offset:-2px}
+#gamePanel .gameGrid .selected{outline:3px solid #ca3774;outline-offset:-3px}
+.gameGrid:not(.gomoku) .target:after,.gameGrid.gomoku .target:hover:after{content:"";position:absolute;border-radius:50%;background:#14253466;width:24%;aspect-ratio:1}
+.gameGrid .target:has(i):after{background:none;width:86%;border:2px solid #ca3774}
+
+@media(max-height:520px){#gamePanel{top:8px;max-height:calc(100dvh - 16px)}}

@@ -1,0 +1,4 @@
+// Where she is and what time of day it is there: the same on the PC and on the phone.
+export const partOfDay = (d = new Date()) => { const h = d.getHours() + d.getMinutes() / 60, w = d.getMonth() > 9 || d.getMonth() < 2; return h >= (w ? 6 : 5) && h < (w ? 16 : 17) ? 'day' : h >= 12 && h < (w ? 18 : 19) ? 'eve' : 'night'; };
+export const sceneOf = (scenes, b) => (typeof b === 'string' ? scenes.find((x) => x.id === b || x.v.some((v) => v.f === b)) : null); // 'cafe' follows the clock, 'cafe_3' stays as it is
+export function room(scenes, bg) { if (bg && typeof bg !== 'string') return { url: '/background.jpg?' + bg, light: '' }; const s = bg ? sceneOf(scenes, bg) : null; if (!s) return { url: '', light: '' }; const v = s.v.find((x) => x.f === bg) || s.v.find((x) => x.t === partOfDay()) || s.v[0]; return { url: '/scenes/' + v.f + '.jpg', light: v.t }; }

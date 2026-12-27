@@ -1,0 +1,32 @@
+'use strict';
+// Her best ear: Cohere Transcribe 2.0 on the graphics card (about 0.2 s a sentence, nothing leaves the PC). It understands noisy rooms, television and mumbling far better than the small ears, but leaves out English in the middle of Japanese. The small ears put that back, and take over whenever this one is not there.
+const { Speech } = require('./speech.cjs'); const S = new Speech('cohere.gguf', () => []);
+const pcm = (x) => { const b = Buffer.alloc(x.length * 2); for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), i * 2); return b; };
+const JA = /[ぁ-んァ-ヶ一-龯]/, tidy = (t) => { t = String(t || '').replace(/[\[\]《》「」『』【】♪]/g, '').replace(/[・…]{2,}|…|\.{3,}/g, '、').replace(/\s+/g, ' ').replace(/([ぁ-んァ-ヶ一-龯、。]) (?=[ぁ-んァ-ヶ一-龯])/g, '$1').trim(); return JA.test(t) ? t.replace(/\?/g, '？').replace(/!/g, '！') : t.replace(/。/g, '.').replace(/、/g, ', ').trim(); };
+let mine = 0, early = null; // mine: his own words are being read, everything else waits
+async function hear(x, { language = 'ja', soon = false, live = null, side = false, part = false, hold = null } = {}) { // null: not there or too late. soon: read ahead of time, thrown away when he goes on, unless hold.keep says that it became the real one. side: only while nobody needs it
+  if (!S.up || (side && mine)) return null; let k = null; if (!side) { mine++; if (!part) k = early = soon ? hold || {} : null; }
+  const t0 = Date.now(); try { const r = await S.ask({ type: 'transcribe', sample_rate: 16000, language }, { sound: pcm(x), ms: side ? 6000 : 1800 + x.length / 16, live: side ? () => !mine : soon ? () => early === k || !!k?.keep : live }); if (process.env.KAIWA_TRACE && !side) console.log('card', r.type + (r.late ? ' late' : ''), soon ? (k?.keep ? 'early, kept' : 'early') : part ? 'part' : 'final', Date.now() - t0, 'ms for', x.length / 16 | 0, 'ms'); if (r.type !== 'end') return null; const t = tidy(r.text), n = t.replace(/[\s、。？！]/g, '').length; return n > 24 + x.length / 16000 * 16 ? null : t; } catch { return null; } finally { if (!side) mine--; } // more words than anybody can say in that time: it went round in circles
+}
+const plain = (t) => String(t).normalize('NFKC').replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[^ぁ-んー一-龯々a-zA-Z0-9]/g, '').toLowerCase(), latin = (t) => String(t).toLowerCase().match(/[a-z][a-z']+/g) || [];
+function dist(a, b) { let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = q; } return p; }
+const far = (a, b) => { a = plain(a); b = plain(b); return dist(a, b)[b.length] / Math.max(1, a.length, b.length); };
+/* 昨日ね I went hiking んだけど + 昨日ね、んだけど、すごい疲れた。 → the English goes where it belongs, and whatever the big ear made of it (マイボス) makes room. */
+function splice(small, big) {
+  const m = small.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z0-9'’.,?!\s-]*[A-Za-z.?!])([^A-Za-z]*)$/); if (!m) return null; const [, pre, en, post] = m, C = [...big], at = [], s = []; C.forEach((c, i) => { const q = plain(c); for (const z of q) { s.push(z); at.push(i); } }); const b = s.join(''), a = plain(pre), z = plain(post), L = dist(a, b), R = dist([...z].reverse().join(''), [...b].reverse().join('')); // L[i]: how badly the start fits b up to i; R[j]: the end, from the back
+  let best = [1e9, 0, 0]; for (let i = 0; i <= b.length; i++) for (let j = i; j <= b.length; j++) { const c = L[i] + R[b.length - j] + (j - i) * 0.02; if (c < best[0]) best = [c, i, j]; } const [c, i, j] = best; if (c > 1 + (a.length + z.length) * 0.5 || j - i > en.length) return null; if (j - i >= Math.max(2, en.replace(/[^A-Za-z]/g, '').length * 0.3)) return ''; // it did hear words there (ギター、ベース), only wrote them the Japanese way
+  const head = C.slice(0, i ? at[i - 1] + 1 : 0).join(''), tail = C.slice(j < b.length ? at[j] : C.length).join(''), mark = /^[、。？！]/.exec(C.slice(i ? at[i - 1] + 1 : 0).join(''))?.[0] || ''; return `${head}${head && mark === '、' ? mark : ''} ${en.trim()} ${tail}`.replace(/\s+/g, ' ').replace(/ (?=[、。？！])/g, '').replace(/([、。？！]) /g, '$1').trim();
+}
+// r: what the small ears made of it, t: this ear's words → one answer
+function merge(r, t, speech) {
+  if (t == null) return r; const w = speech(t); if (!w) return r.text && r.sure > -0.3 && plain(r.text).length > 2 && !/^(?:う|ん|あ|え|お|ー)+$/.test(plain(r.text)) ? r : { ...r, text: '', noise: r.noise || r.text || t };
+  if (r.noise && !r.text && r.sure < -0.9 && /^[うんえあー]{1,4}[。！？!?]*$/.test(w)) return r; /* a chair or a knock: the small ears are sure it was no word, and this ear writes うん for it */
+  const en = latin(r.text), has = latin(w), kept = en.filter((x) => has.includes(x)).length, o = { ...r, via: r.via === 'pc' ? 'card' : r.via }; delete o.alt; delete o.noise;
+  if (en.length && r.via !== 'pc' && kept / en.length < 0.6) { const s = splice(r.text, w); if (s) return { ...o, text: s, was: undefined, sure: Math.max(r.sure, -0.15) }; const ja = plain(r.text).replace(/[a-z0-9]/g, '').length; if (s === '' || (ja > 1 && plain(w).length >= ja + (plain(r.text).length - ja) * 0.35)) return { ...o, text: w, alt: r.text, was: undefined, sure: Math.max(r.sure, -0.2) }; return { ...r, alt: w }; }
+  const d = r.text ? far(r.text, w) : 1, same = d < 0.25; delete o.was; if (same) delete o.like; return { ...o, text: w, sure: Math.max(r.sure, same ? -0.08 : -0.25), ...(!same && r.text && r.sure > -0.5 && plain(r.text).length > 2 ? { alt: r.text } : {}) };
+}
+let want = false, again = null;
+async function on() { want = true; if (S.up) return true; const ok = await S.on(); if (ok && !S.card) { want = false; S.off(); return false; } /* on the processor it would be slower than the small ears */ if (ok) for (const n of [1, 3, 7]) { const x = new Float32Array(16000 * n); for (let i = 0; i < x.length; i++) x[i] = (Math.random() - 0.5) * 0.002; await hear(x, { side: true }); } return ok; }
+function off() { want = false; clearTimeout(again); S.off(); }
+S.note = (up) => { if (!up && want) { clearTimeout(again); again = setTimeout(() => { if (want) on().catch(() => {}); }, 2500); again.unref?.(); } }; // the graphics card was reset, or the program fell over: the small ears go on alone until it is back
+module.exports = { can: () => S.can(), on, off, up: () => S.up, pid: () => S.proc?.pid, hear, merge, splice, far, tidy };

@@ -1,98 +1,82 @@
-# Setting up Kaiwa for someone
+# Setting up Kaiwa for somebody
 
-You are an AI helper with a terminal, and the person wants Kaiwa running on their computer. Work through the steps in order. Explain things in plain words and ask only what is asked for below.
+You are an AI with a terminal, and the person at this computer wants Kaiwa set up. Kaiwa is a voice partner who speaks Japanese with them. The program is installed already. Work through the steps in order, explain things in plain words, and ask only what is asked for here. If the person does not say which language they want to talk in, use the one they write in.
 
 ## Rules
 
-- **Never ask for an API key in the chat, and never read, print or pass one in a command.** The person pastes it into the app's settings, or types it at the hidden prompt of `npm run connect` in their own terminal. Do not open `data/keys.json` or `.env`.
-- Ask before installing any program (Node.js, AivisSpeech, Ollama) and before large downloads. Say how big they are.
-- The Live2D character has terms of its own. Show both links that setup prints and let the person accept. Do not accept for them.
-- Do not change the code to get around a problem. Report the error.
-- Say what you tested and what you could not.
+- **Never ask for a key or a password in the chat, and never read, print or pass one in a command.** The person types it into the app (Settings, AI and usage), or runs the `--key` command below in their own terminal window, where nothing is shown.
+- The character "Mao" has terms of its own (Live2D). Show both links and let the person accept. Do not accept for them.
+- Ask before you download or install anything, and say how big it is.
+- Do not change files of the program to get around a problem. Say what went wrong.
+- Say what you tested and what you could not test.
 
-## 1. Get the project
+## The tool
 
-If `package.json` here has the name `kaiwa`, you are in the right folder. Otherwise look for a `kaiwa` folder the person already has, or clone it: `git clone https://github.com/baker-jp/kaiwa.git`. If Git is missing, offer to install it, or download the ZIP from that page. Do not put it inside another repository.
+Everything goes through one command. It is in the folder where Kaiwa is installed, usually:
 
-## 2. Check the basics
-
-`node -v` must show 20 or newer. If Node.js is missing, offer the LTS version from nodejs.org or the system's package manager. Then:
-
-```text
-npm install
-npm run check -- --json
+```powershell
+& "$env:LOCALAPPDATA\Programs\Kaiwa\kaiwa.cmd" help
 ```
 
-This lists the system, memory, graphics card, running local AI servers, Claude Code, voice engines and what is still missing. It suggests a local model in `localModel`.
+If it is not there, look two folders above this file. Every answer is JSON with `ok`, and with `error` when something went wrong. The command opens Kaiwa by itself when it is closed. Below it is written as `kaiwa`.
 
-## 3. Ask what they want
+Before each step run `kaiwa say "…"` with a few words about what you are doing, in the person's language. The app shows them, so the person can follow.
 
-Tell them in one or two sentences what you found, then ask these together:
+## 1. Look
 
-1. **Which AI should she think with?** Offer only what fits:
-   - `claudeCode` is true: recommend `claude`. It needs no key and uses their plan's normal limits.
-   - They have a key or an account with credit: `openrouter`, `anthropic`, `openai`, `gemini` or `groq`. A ChatGPT or Gemini subscription is not an API key; API use is paid separately.
-   - They want it free and private: a local model, if `localModel.model` is not null. With less than 24 GB of graphics memory, say honestly that she will be noticeably simpler.
-   - They only want to try it: `groq` has a free plan, limited to about three replies a minute.
-2. **Which voice?** Recommend AivisSpeech (free, about the best for Japanese). VOICEVOX also works. The browser voice needs nothing.
-3. **Speech recognition on this computer?** Recommend yes: free, private, about 290 MB. Choose an online service only for a slow computer.
-4. **May the character be downloaded?** Show the terms.
-5. **Windows: may she control small things on the PC** (apps, volume, music, buttons they name)? It is on at first and can be switched off in the settings under パソコンの操作.
+`kaiwa status` shows the graphics card (`pc.card`, in GB), free space (`free`, in bytes), what is downloaded (`parts`), the AI in use (`ai`), voices and looks. Tell the person in one or two sentences what you found.
 
-## 4. Install
+## 2. Ask these together
 
-```text
-npm run setup -- --yes
-```
+1. **Menus** in English or Japanese? (She speaks Japanese either way.)
+2. **How good is their Japanese?** `level` is `easy`, `normal` or `native`. Should she repeat their sentences in better Japanese? `recast` is `off`, `standard` or `kansai`.
+3. **Which AI should she think with?** Offer only what fits:
+   - They pay for Claude (Pro, Max): `claude`. No key, no extra cost, it uses the normal limits of the plan.
+   - They have a key: `openrouter`, `anthropic`, `openai`, `gemini`, `groq`, `deepseek`. A ChatGPT or Gemini subscription is not a key; use through a key is paid separately.
+   - Free and private: a model on this computer with Ollama or LM Studio. Say honestly that she becomes noticeably simpler, and that with less than about 12 GB on the graphics card the model and her voice will not fit next to each other.
+4. **What may be downloaded?** `ears` (288 MB) is needed. `voice` (1.7 GB) needs a graphics card with 4 GB. `more` (297 MB) helps with mumbled sentences and mixed-in English. `deep` (1.2 GB) is the best hearing; suggest it from 8 GB on. `mao` (9 MB) is how she looks; show the two links in `parts` first.
+5. **May she look at the screen?** `sight` is `true` or `false`, and `false` until they say yes. With `true` she can take a picture of the window in front when they say "look at this", while they share the screen, or during a PC task, and it goes to the AI they chose. With `false` no picture is ever sent, and spoken commands still work. With PC control or "Notices what you are doing" on, window names and text can still go to the AI as words.
+6. **Who do they want to talk to?** Keep the character that is there, or have you make one. For a new one, ask for two or three characters from anime, shows or games they like and one or two they can't stand, each with a short reason.
 
-`--yes` also accepts the Live2D terms, so use it only after they have. Leave out what they declined: `--no-character`, `--no-speech`, `--no-english`. It is safe to run again.
-
-**AivisSpeech:** get it from https://aivis-project.com/. The person should open it once, so that it can finish its own setup, and pick a voice there.
-
-**Local model:** install Ollama, set the environment variable `OLLAMA_CONTEXT_LENGTH` to `16384`, restart Ollama and run `ollama pull <model>`. Without this setting it silently forgets her instructions. The voice engine and speech recognition need memory too, so choose a model that leaves about 2 GB of graphics memory free. If the suggested model is no longer listed on ollama.com/library, choose a current one of similar size that is good at Japanese.
-
-**PC control (Windows):** setup builds `src/hands.exe` and `src/reach.exe` from the source in this repository with the C# compiler that is part of Windows. If either could not be built, talking still works; say which part is missing.
-
-## 5. Connect
+## 3. Download
 
 ```text
-npm run connect -- brain claude
-npm run connect -- brain ollama --model gemma4
-npm run connect -- brain openrouter
-npm run connect -- ears none
-npm run connect -- voice auto
+kaiwa set ui=en level=normal recast=standard sight=false
+kaiwa get ears more voice
+kaiwa get mao --live2d-accepted
+kaiwa wait
 ```
 
-`npm run connect` alone lists every choice. `--model` and `--small` set the talking model and the small helper. When a key is needed, ask the person to run that command in their own terminal or to use the settings page.
+Downloads go on in the background and pick up where they stopped. Go on with step 4 meanwhile. `kaiwa wait` returns after nine minutes at the latest; run it again if `still` is set.
 
-What we learned about models:
+If the card is too small for `voice`: AivisSpeech (https://aivis-project.com/, free) is the other voice engine for weaker PCs. The person installs it and opens it once, then Kaiwa finds it.
 
-- Real-time talk needs a model that starts within about a second. Do not choose one that thinks for a long time first. Kaiwa turns thinking off or down where the service allows it.
-- The talking model decides how clever she feels. Spend there, and keep the helper small and cheap.
-- Screen sharing and photos need a model that accepts images.
+## 4. Connect the AI
 
-## 6. Test
+- Claude: `kaiwa test`. If Claude Code is missing, `kaiwa claude install`. If nobody is signed in, `kaiwa claude login`. Both open a window on the screen that the person finishes. Then `kaiwa test` again.
+- With a key: ask the person to run `kaiwa ai openrouter --model MODEL --small SMALLMODEL --key` in their own terminal, or to enter it in the app.
+- On this computer: `kaiwa ai ollama --model MODEL`. For Ollama set the environment variable `OLLAMA_CONTEXT_LENGTH` to `16384` first and restart it, or she forgets who she is.
 
-```text
-npm run check -- --test
-npm test
+The talking model has to begin within about a second, so do not choose one that thinks for a long time first. The small model does the helper jobs and should be cheap. Pictures and the screen need a model that accepts images.
+
+## 5. The character
+
+To make one, write a file like this. `from` is the work they are from, `why` is in the person's own words:
+
+```json
+{"like":[{"name":"…","from":"…","why":"…"}],"dislike":[{"name":"…","from":"…","why":"…"}],"yes":"people who …","no":"people who …","basics":{"name":"","sex":"any"}}
 ```
 
-The first sends one made-up sentence through the real AI, voice and speech recognition, and costs next to nothing. Read the reply yourself: is it natural Japanese that fits the sentence? If the first words take more than 2.5 seconds, suggest a faster model. `npm test` checks the program without using any service.
+`kaiwa character brief picks.json` prints the whole writing task. Do it yourself, carefully, exactly in the format it asks for. Save your answer as UTF-8 and run `kaiwa character use answer.txt`. When something is missing, the answer says what. Tell the person who it became in two sentences, and change it if they want.
 
-| Message | Cause |
-| --- | --- |
-| the API key or sign-in was refused | Wrong key, or Claude Code is not signed in: run `claude` once |
-| the usage limit is reached, or there is no credit | Free plan limit, or the account needs credit |
-| the service does not accept this model name | See the model list in the settings, or on the service's site |
-| no answer from the service | The local server is not running, or its address is wrong |
-| nothing to recognise speech with | `npm run setup` |
-| the voice engine did not start | Open AivisSpeech once by hand |
+## 6. Voice and look
+
+`kaiwa status` lists `voices` with their `id`. `kaiwa set voice=ID`, then `kaiwa hear` lets her say one sentence. Try two or three with the person. Colours: `kaiwa set theme=nord` (also `dark`, `light`, `dracula`, `serika_dark`, `catppuccin`, `gruvbox_dark` and the other Monkeytype names).
 
 ## 7. Hand over
 
-Run `npm start`, or start `start.vbs` on Windows. Then tell them:
+`kaiwa done`, then `kaiwa open`. Tell them:
 
-- Press 電話する, allow the microphone, wear headphones, and just talk.
-- The settings are the sliders icon at the top right. The README has a table of them in English.
-- What you installed and where, what it costs with their choice (see "What it uses" in the README), and what is still open.
+- Press the call button, allow the microphone, and just talk. Headphones are better at first.
+- Settings are the sliders at the top right. Everything you set can be changed there.
+- What you downloaded, what it costs with their choice, and what is still open.

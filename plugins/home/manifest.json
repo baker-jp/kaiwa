@@ -1,0 +1,12 @@
+{
+  "name": "家の機器（Home Assistant）",
+  "description": "「電気消して」「今、部屋何度？」など。家の中の機器を操作します。鍵や扉、防犯に関わるスイッチは入れないでください。",
+  "version": "1.0",
+  "permissions": ["settings", "words", "ai", "speak"],
+  "orders": [{ "action": "do", "ai": "家電。引数は名前と指示" }],
+  "settings": [
+    { "name": "address", "type": "password", "label": "家の中の接続先（例 http://homeassistant.local:8123）" },
+    { "name": "token", "type": "password", "label": "長期アクセストークン" },
+    { "name": "switches", "label": "安全なスイッチの名前（カンマで区切る）" }
+  ]
+}

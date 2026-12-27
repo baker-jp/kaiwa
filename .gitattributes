@@ -1,2 +1,15 @@
 * text=auto eol=lf
+*.nsh text eol=crlf
+*.cmd text eol=crlf
 *.jpg binary
+*.png binary
+*.gif binary
+*.ico binary
+*.exe binary
+*.gguf binary
+*.onnx binary
+*.apk binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.woff2 binary

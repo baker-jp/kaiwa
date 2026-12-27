@@ -1,16 +1,18 @@
 node_modules/
+out/
 # Yours: keys, memories, settings
 data/
 .env
 # Downloaded or added by you
-models/
+models/*
+!models/vad/
 avatars/
 scenes/
 wardrobe/
-public/lib/
 cache/
-# Built by "npm run setup"
+public/lib/
+speech/
+# Built by "npm run page"
 public/app.js
-src/hands.exe
-src/reach.exe
+public/phone.js
 *.part

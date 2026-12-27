@@ -1,0 +1,99 @@
+{
+  "runtime": [
+    {
+      "url": "https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip",
+      "bytes": 11439094,
+      "hash": "97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/47/fd/f380317a25375cbf461efd4ca766c34c73a338547280858463779735da52/ctranslate2-4.9.5-cp313-cp313-win_amd64.whl",
+      "bytes": 24416126,
+      "hash": "d0afb4e99871a7561d4ac2e8014b7641987f73a79c2c5a3455327f05ccf4ef42"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/a3/39/41b3c56beb8ced46bfb346a638ca588741fcd10b6e1143d9143787e1c66d/sentencepiece-0.2.3-cp313-cp313-win_amd64.whl",
+      "bytes": 1655543,
+      "hash": "84e9def430ca8cc848b84adb304ffb77bff151cfc7dc66eb881f0385258f536b"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/numpy-2.5.5-cp313-cp313-win_amd64.whl",
+      "bytes": 12573354,
+      "hash": "e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/03/5e/5d53fea63184b75c8feac06df4c6ac13b63df5210fbcd1dbc73a99e4e726/pyyaml-6.0.5-cp313-cp313-win_amd64.whl",
+      "bytes": 154876,
+      "hash": "3070a496f8da53a60a49c809704bb9114f12ddada9eac7c5adabf7b41dd62230"
+    }
+  ],
+  "models": {
+    "fugu": {
+      "title": "FuguMT",
+      "author": "s-taka",
+      "license": "CC BY-SA 4.0",
+      "repo": "pankotaro/fugumt-ja-en-ct2-int8",
+      "revision": "791ad4b3304250f06c1da4fb92258dfaf1483df4",
+      "files": [
+        {
+          "file": "config.json",
+          "bytes": 233,
+          "hash": "5875dd832fcb028f0f3b82c552832c5187d45d2a"
+        },
+        {
+          "file": "model.bin",
+          "bytes": 61622739,
+          "hash": "d024a5c05ee549c08032b8c7aec5950b3e6da28514d153f56ceb705e49199e56"
+        },
+        {
+          "file": "shared_vocabulary.json",
+          "bytes": 680245,
+          "hash": "a5c522dbb5bd47c61ec0cf0803092b7c990c2ca2"
+        },
+        {
+          "file": "source.spm",
+          "bytes": 796876,
+          "hash": "2b75a55d81ba5be08d5cc971eecbb03d8efaf66382f2a4f9f0a5fe2fca2b6741"
+        },
+        {
+          "file": "target.spm",
+          "bytes": 796876,
+          "hash": "2b75a55d81ba5be08d5cc971eecbb03d8efaf66382f2a4f9f0a5fe2fca2b6741"
+        }
+      ]
+    },
+    "opus": {
+      "title": "OPUS-MT",
+      "author": "Helsinki-NLP",
+      "license": "Apache 2.0",
+      "repo": "manancode/opus-mt-jap-en-ctranslate2-android",
+      "revision": "d8101f79f51690652331626ca4a4430c1d42cdca",
+      "files": [
+        {
+          "file": "config.json",
+          "bytes": 223,
+          "hash": "8bd04aedb22d96036248d689d6dade821fb05876"
+        },
+        {
+          "file": "model.bin",
+          "bytes": 69830635,
+          "hash": "58cdb18e47e8c107769114651bb5c822659cb95af3ccc2596d695a2130163e17"
+        },
+        {
+          "file": "shared_vocabulary.json",
+          "bytes": 1422145,
+          "hash": "a915c274a76d76f37835f60e478b75a49d9817a9"
+        },
+        {
+          "file": "source.spm",
+          "bytes": 1021944,
+          "hash": "7d5ec21daca7dccb7a9df371b699def40ddd9d0c24cef855e44e31a39b96af55"
+        },
+        {
+          "file": "target.spm",
+          "bytes": 508602,
+          "hash": "375cbed8885a6d369e0493acfc69a066010a86f98f9bac02430cbeb1726934a6"
+        }
+      ]
+    }
+  }
+}

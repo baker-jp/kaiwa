@@ -1,0 +1,11 @@
+{
+  "name": "あと何日",
+  "description": "決めた日まで、あと何日か教える。",
+  "version": "1.0",
+  "permissions": ["instant", "settings", "minute", "speak"],
+  "orders": [{ "action": "days", "phrase": "楽しみまであと何日" }],
+  "settings": [
+    { "name": "target", "label": "楽しみな日", "type": "date" },
+    { "name": "noon", "label": "昼の十二時にも言う", "type": "checkbox" }
+  ]
+}
