@@ -56,6 +56,12 @@ Video memory figures are estimates. Combined use of Voice and Best ear hasn’t 
 
 Shape her personality with characters you like and dislike. Pick from 10 starter voices, bring your own Live2D model and choose a theme. Menus come in English and Japanese.
 
+**Teach her new tricks.** Plugins let her do things of your own. Board games, dice, a countdown and Home Assistant are already in there to try.
+
+1. Open **Settings → PC → Extra features (plugins)** and press **Open folder**.
+2. Give [PLUGINS.md](PLUGINS.md) to ChatGPT, Claude or another AI and say what you want. Put the files it makes into a new folder there. You can also write them yourself.
+3. Restart Kaiwa and turn the plugin on. Only use ones you trust: a plugin can do anything a normal program can.
+
 ## Privacy
 
 Speech recognition and voice synthesis run on your PC. Your chosen AI receives your words as text, relevant memories and any images you share. While PC control or activity comments are on, it can also receive window names and text.

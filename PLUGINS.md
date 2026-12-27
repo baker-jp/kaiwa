@@ -2,10 +2,12 @@
 
 ## Five-minute start
 
-1. Open [plugins/dice](plugins/dice). Read both files. It rolls a twenty-sided die, so the usual six-sided roll still works.
-2. Start Kaiwa. In **Settings → App settings (アプリの設定) → Plugins**, check the listed permissions. Choose **Trust and turn on**. Wait for **Running**. Leave PC controls enabled for orders.
+1. Open [the dice example](app/plugins/dice). Read both files. It rolls a twenty-sided die, so the usual six-sided roll still works.
+2. Start Kaiwa. In **Settings → PC → Extra features (plugins)**, check the listed permissions. Choose **Trust and turn on**. Wait for **Running**. Leave PC controls enabled for orders.
 3. Say or type **二十面振って**. Kaiwa answers directly, for example 「七が出たよ！」. Asking for the roll another way lets the AI choose the action.
-4. To make your own, copy the folder to `plugins/lucky`. Change the name, phrase and hint in `manifest.json`. Give it a unique phrase such as 「ラッキー番号教えて」. Change the number range in `index.cjs`. Restart **the server**, then enable the new plugin. A page refresh alone won't scan the disk.
+4. To make your own, press **Open folder** in the same place and copy the dice folder in there as `lucky`. Plugins in that folder stay when Kaiwa is updated. Change the name, phrase and hint in `manifest.json`. Give it a unique phrase such as 「ラッキー番号教えて」. Change the number range in `index.cjs`. Close Kaiwa and open it again, then enable the new plugin.
+
+**No programming needed:** give this page to an AI such as ChatGPT or Claude, say what you want, and put the two files it writes into a new folder there. Read them, or have them explained, before you turn the plugin on.
 
 For a single personal command that launches a file, use the existing **Skills** scripts folder. The filename is the phrase and `(x)` captures a word. Plugins share the skills phrase normalizer and add persistent JavaScript, settings, events and AI actions. They don't install scripts into Skills.
 
@@ -19,7 +21,7 @@ Permissions control the Kaiwa interface only. The child process keeps a thrown e
 
 ## Example 1 · Twenty-sided die
 
-[manifest.json](plugins/dice/manifest.json)
+[manifest.json](app/plugins/dice/manifest.json)
 
 ```json
 {
@@ -33,7 +35,7 @@ Permissions control the Kaiwa interface only. The child process keeps a thrown e
 }
 ```
 
-[index.cjs](plugins/dice/index.cjs)
+[index.cjs](app/plugins/dice/index.cjs)
 
 ```js
 module.exports = () => `${1 + Math.floor(Math.random() * 20)}が出たよ！`;
@@ -43,13 +45,13 @@ The folder name identifies the plugin. Each AI action adds one line to the syste
 
 ## Example 2 · Countdown
 
-Open [the countdown manifest](plugins/countdown/manifest.json) and [handler](plugins/countdown/index.cjs). Enable **Countdown**, expand **Advanced settings**, choose a date, optionally check **Announce at noon**, and press **Save settings**. Ask 「楽しみまであと何日？」. The handler compares local calendar dates, so daylight saving time won't change the count. For an anniversary today it says 「いよいよ今日だね！」.
+Open [the countdown manifest](app/plugins/countdown/manifest.json) and [handler](app/plugins/countdown/index.cjs). Enable **Countdown**, expand **Advanced settings**, choose a date, optionally check **Announce at noon**, and press **Save settings**. Ask 「楽しみまであと何日？」. The handler compares local calendar dates, so daylight saving time won't change the count. For an anniversary today it says 「いよいよ今日だね！」.
 
 The handler uses the same settings for both events. A minute tick outside noon does nothing. At noon it can speak during a quiet gap in an active call. If Kaiwa is busy or offline, the announcement is skipped.
 
 ## Example 3 · Home Assistant
 
-[Local setup, supported devices and safety limits](plugins/home/README.md). This example uses three optional features.
+[Local setup, supported devices and safety limits](app/plugins/home/README.md). This example uses three optional features.
 
 - A setting of type `password` starts empty and takes up to 2048 characters. The page receives a saved flag. Private fields are replaced together, kept when blank and removed by **Forget credentials**. They share the local plain-text settings file.
 - With the `words` permission, export `handler.start(settings, memory, update)`. Call `update({ nouns, starts, endings, answers, details })` with arrays of literal strings. The host matches a noun plus a start or ending, or an exact answer for 30 seconds. It normalizes case, width, spacing, punctuation and polite endings. Matching text up to 100 characters arrives as an instant event with action `words` and the original `arg`. Validate the entire order in the worker. Optional details are public settings-page text. Settings changes restart this worker. A result may include a private, single-line `memory` string up to 8192 characters for the next startup.
@@ -71,4 +73,4 @@ Export a function accepting one event. It may return a promise. Return a short c
 
 Up to six orders and six fields per plugin, four enabled plugins and eight AI actions total. Each order needs an `action` and at least one of `phrase` or `ai`. Duplicate normalized plugin phrases block activation. PC controls gate instant and AI orders. Turn off the plugin itself to stop background work.
 
-Kaiwa allows three seconds to load, one second per event and checks idle workers every five seconds. Each worker handles one request at a time. Busy workers skip overlapping requests. A crash or timeout causes a restart. Three failures in one session switch the plugin off persistently. Fix the files, restart and enable it again. Run `node test/plugins.cjs` to check the examples, limits and failure recovery without a real AI or voice.
+Kaiwa allows three seconds to load, one second per event and checks idle workers every five seconds. Each worker handles one request at a time. Busy workers skip overlapping requests. A crash or timeout causes a restart. Three failures in one session switch the plugin off persistently. Fix the files, restart and enable it again.

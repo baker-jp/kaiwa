@@ -4,15 +4,15 @@ out/
 data/
 .env
 # Downloaded or added by you
-models/*
-!models/vad/
+app/models/*
+!app/models/vad/
 avatars/
 scenes/
 wardrobe/
 cache/
-public/lib/
+app/public/lib/
 speech/
 # Built by "npm run page"
-public/app.js
-public/phone.js
+app/public/app.js
+app/public/phone.js
 *.part

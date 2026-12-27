@@ -50,6 +50,7 @@ Kaiwa is built not to press Enter, delete, send or buy for you. Plugins start di
 You need Windows and Node.js 22 or newer.
 
 ```sh
+cd app
 npm install
 npm run page     # builds the pages from *.src.js
 npm start        # then open the address it prints in Chrome or Edge
@@ -57,4 +58,4 @@ npm run window   # the same in its own window
 npm run installer
 ```
 
-Run from source, settings, memories and downloads stay in the project folder (`data/`, `models/`, `avatars/`). `server.cjs` runs the call, `app.src.js` is the page, `setup/` and `public/setup/` are the first start, `phone/` is the phone line and its Android app (experimental).
+Run from source, settings, memories and downloads stay in `app/` (`data/`, `models/`, `avatars/`). In `app/`, `server.cjs` runs the call, `app.src.js` is the page, `setup/` and `public/setup/` are the first start, `phone/` is the phone line and its Android app (experimental).

@@ -52,6 +52,6 @@ export function pluginPanel(el, group, div, send, builtIn = []) { // builtIn: ex
     return row;
   });
   return group('追加の機能（プラグイン）', ...builtIn, div('信用できるものだけ使ってください', note('プラグインは、ふつうのプログラムと同じで、ファイルもネットも使えます。'),
-    note('plugins フォルダーに入れて、起動し直すと出ます。作り方は PLUGINS.md に。')),
+    el('button', { type: 'button', className: 'plain', textContent: 'フォルダーを開く', onclick: () => send({ t: 'pluginbox' }) }), note('自分のプラグインは、このフォルダーに入れて、起動し直すと出ます。')),
     ...(current.error ? [div(current.error)] : []), ...rows);
 }

@@ -50,18 +50,20 @@ function valid(type, v) {
 }
 
 class Plugins {
-  constructor({ root, state = {}, save, publish, speak, remember, timeout = 1000 }) {
-    Object.assign(this, { root, save, publish, speak, remember, timeout });
+  constructor({ root, own, state = {}, save, publish, speak, remember, timeout = 1000 }) {
+    Object.assign(this, { root, own: own || root, save, publish, speak, remember, timeout });
     this.items = new Map();
-    let dirs = [];
-    try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()); }
-    catch (e) { if (e.code !== 'ENOENT') this.error = 'プラグインのフォルダーを読めませんでした。'; }
-    for (const { name: id } of dirs) {
+    const dirs = new Map(); // the ones that came with the program, then the person's own (an update leaves those alone); one of the same name wins
+    for (const box of new Set([root, own || root])) {
+      try { for (const d of fs.readdirSync(box, { withFileTypes: true })) if (d.isDirectory()) dirs.set(d.name, path.join(box, d.name)); }
+      catch (e) { if (e.code !== 'ENOENT') this.error = 'プラグインのフォルダーを読めませんでした。'; }
+    }
+    for (const [id, dir] of dirs) {
       try {
-        const info = manifest(path.join(root, id), id), old = state?.[id];
+        const info = manifest(dir, id), old = state?.[id];
         const same = old?.revision === info.revision;
         const values = Object.fromEntries(info.fields.map(f => [f.name, same && valid(f.type, old.values?.[f.name]) ? old.values[f.name] : f.value]));
-        const item = { info, values, on: false, failures: 0, reason: old && !same ? '中身が変わりました。確かめてから、もう一度使ってください。' : same && old.failed ? '三回失敗したので、止めました。' : '' };
+        const item = { info, dir, values, on: false, failures: 0, reason: old && !same ? '中身が変わりました。確かめてから、もう一度使ってください。' : same && old.failed ? '三回失敗したので、止めました。' : '' };
         item.memory = same ? old.memory : undefined;
         this.items.set(id, item);
         if (same && old.on === true) this.enable(item);
@@ -132,7 +134,7 @@ class Plugins {
     for (const k of ['SystemRoot', 'TEMP', 'TMP', 'PATH', 'HOME', 'USERPROFILE', 'ELECTRON_RUN_AS_NODE']) if (process.env[k]) env[k] = process.env[k];
     try {
       const child = p.child = fork(path.join(__dirname, 'plugin-worker.cjs'), [p.info.hash], {
-        cwd: path.join(this.root, p.info.id), windowsHide: true, env,
+        cwd: p.dir, windowsHide: true, env,
         execArgv: ['--max-old-space-size=48'], stdio: ['ignore', 'ignore', 'ignore', 'ipc']
       });
       const fail = () => { if (p.child === child) this.fail(p); };

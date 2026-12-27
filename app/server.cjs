@@ -202,7 +202,7 @@ function known(text) { const c = about(), q = !!deck.quiz; if (q) { const a = jo
   }
   const o = O.parse(text, c) || (sk ? { do: 'skill', ...sk } : null) || (here() && !strange && !q && !c.dictating && !notes.on && plugins.find(text)) || O.order(text, c); return o && !(PC.test(o.do) && !here()) ? o : null; }
 const plugins = new (require('./plugins.cjs').Plugins)({
-  root: process.env.KAIWA_PLUGINS || PLACE.first('plugins'), state: load('plugins.json', {}),
+  root: process.env.KAIWA_PLUGINS || path.join(__dirname, 'plugins'), own: process.env.KAIWA_PLUGINS || PLACE('plugins'), state: load('plugins.json', {}),
   save: data => save('plugins.json', data), publish: tx,
   remember: fn => undo.external(() => cfg.hands && !far() && fn()),
   speak: say => { if (pause(4000) && !modes.quiet() && !notes.on && !deck.quiz && !hushed && !quest.on) utter({ say, look: 'happy' }); }
@@ -501,6 +501,7 @@ function message(m) {
   if ((m.t === 'forget' || m.t === 'trash' || m.t === 'set') && recycle.handle(m)) return;
   if (m.t === 'board') return board.click(m);
   if (m.t === 'plugin') return plugins.change(m);
+  if (m.t === 'pluginbox') { fs.mkdirSync(plugins.own, { recursive: true }); return require('child_process').spawn('explorer.exe', [plugins.own], { stdio: 'ignore' }).on('error', () => {}); }
   if (m.t === 'jump') { // test copy only
     const go = !call && SHIFT.plan(+m.h); if (!go) return; tx({ t: 'jumping' });
     setTimeout(() => { process.once('exit', () => { try { go(); require('child_process').spawn(process.execPath, process.argv.slice(1).filter((x) => x !== '--open'), { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: PLACE.env({ KAIWA_AGAIN: '1' }) }).unref(); } catch (e) { console.error(e); } }); quit(); }, Math.max(0, endedAt + 9000 - Date.now())); return; // her diary of the last call needs a moment
