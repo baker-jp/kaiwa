@@ -4,8 +4,9 @@ const fs = require('fs'), path = require('path');
 const file = path.join(process.env.KAIWA_DATA || require('./place.cjs')('data'), 'brain-service.json');
 const list = {
   claude: { name: 'Claude Code（今のプラン）' },
+  chatgpt: { name: 'ChatGPT（今のプラン）', url: 'https://api.openai.com/v1', model: 'gpt-6.1-terra', small: 'gpt-6-luna', optional: true },
   anthropic: { name: 'Anthropic API', url: 'https://api.anthropic.com/v1' },
-  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1' },
+  openai: { name: 'OpenAI API', url: 'https://api.openai.com/v1' },
   openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1' },
   gemini: { name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai' },
@@ -44,7 +45,7 @@ try {
 }
 function view() {
   return { id: active.id, list: Object.entries(list).map(([id, base]) => {
-    const s = saved[id] || {};
+    const s = saved[id] || base;
     return { id, ...base, url: base.url || s.url || '', model: s.model || '', small: s.small === s.model ? '' : s.small || '', hasKey: !!s.key };
   }) };
 }

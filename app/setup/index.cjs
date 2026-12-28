@@ -1,6 +1,6 @@
 'use strict';
 // The first start and "Make your character": what the pages in public/setup/ ask the program. The only thing kept here is one mark, setup.json.
-const fs = require('fs'), path = require('path'), { spawn } = require('child_process'), B = require('../brain.cjs'), Parts = require('./parts.cjs'), Pc = require('./pc.cjs'), Sv = require('../services.cjs'), At = require('../place.cjs'), A = require('./ai.cjs'), P = require('./package.cjs'), R = require('./reader.cjs'), { FIELDS, LOOKS } = require('./fields.cjs');
+const fs = require('fs'), path = require('path'), { spawn } = require('child_process'), B = require('../brain.cjs'), Parts = require('./parts.cjs'), Pc = require('./pc.cjs'), Sv = require('../services.cjs'), { planErrors } = require('../brain-settings.cjs'), At = require('../place.cjs'), A = require('./ai.cjs'), P = require('./package.cjs'), R = require('./reader.cjs'), { FIELDS, LOOKS } = require('./fields.cjs');
 const GUIDE = path.join(__dirname, '..', 'SETUP-WITH-AI.md'); // only the public program has it
 const USED = ['settings.json', 'talk.jsonl', 'log.json', 'memory.json', 'diary.json', 'self.json', 'usage.json']; // any of these: she has been used before, so it never opens by itself
 async function body(q) { let n = 0; const c = []; for await (const x of q) { if ((n += x.length) > 4e5) throw Error('big'); c.push(x); } return JSON.parse(Buffer.concat(c)); }
@@ -12,7 +12,7 @@ function open(data) { // asked before anything else writes into the folder
     s.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); const say = (o) => s.write(JSON.stringify(o) + '\n'), stop = new AbortController(); s.on('close', () => stop.abort());
     const model = v.model === 'haiku' ? 'haiku' : 'sonnet', input = v.input || {}, text = P.build(input); let last = '';
     const on = (t) => { const tag = [...t.matchAll(/^\[([A-Z]+)\]/gm)].at(-1)?.[1]; if (tag && tag !== last) say({ part: last = tag }); };
-    const r = await A.ask(text, model, on, stop.signal); if (!r.ok && !(r.text && r.why === 'net')) { say({ error: r.why || 'fail' }); return s.end(); }
+    const r = await A.ask(text, model, on, stop.signal); if (!r.ok && !(r.text && r.why === 'net')) { say({ error: r.why || 'fail', say: planErrors[r.why] }); return s.end(); }
     let got = R.read(r.text, input), ms = r.ms, calls = 1;
     if (!got.ok && !got.blocked) { // one more small request for exactly the parts that are missing
       say({ part: 'FIX' }); const tags = got.missing, whole = !tags.length || tags.length > 5;

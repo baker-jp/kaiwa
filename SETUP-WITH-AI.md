@@ -32,7 +32,8 @@ Before each step run `kaiwa say "…"` with a few words about what you are doing
 2. **How good is their Japanese?** `level` is `easy`, `normal` or `native`. Should she repeat their sentences in better Japanese? `recast` is `off`, `standard` or `kansai`.
 3. **Which AI should she think with?** Offer only what fits:
    - They pay for Claude (Pro, Max): `claude`. No key, no extra cost, it uses the normal limits of the plan.
-   - They have a key: `openrouter`, `anthropic`, `openai`, `gemini`, `groq`, `deepseek`. A ChatGPT or Gemini subscription is not a key; use through a key is paid separately.
+   - They have a ChatGPT plan: `chatgpt`. No key, it uses their plan allowance. They sign in themselves in the app.
+   - They have a key: `openrouter`, `anthropic`, `openai`, `gemini`, `groq`, `deepseek`. A Gemini subscription is not a key, and neither is a ChatGPT plan; use through a key is paid separately.
    - Free and private: a model on this computer with Ollama or LM Studio. Say honestly that she becomes noticeably simpler, and that with less than about 12 GB on the graphics card the model and her voice will not fit next to each other.
 4. **What may be downloaded?** `ears` (288 MB) is needed. `voice` (1.7 GB) needs a graphics card with 4 GB. `more` (297 MB) helps with mumbled sentences and mixed-in English. `deep` (1.2 GB) is the best hearing; suggest it from 8 GB on. `mao` (9 MB) is how she looks; show the two links in `parts` first.
 5. **May she look at the screen?** `sight` is `true` or `false`, and `false` until they say yes. With `true` she can take a picture of the window in front when they say "look at this", while they share the screen, or during a PC task, and it goes to the AI they chose. With `false` no picture is ever sent, and spoken commands still work. With PC control or "Notices what you are doing" on, window names and text can still go to the AI as words.
@@ -54,6 +55,7 @@ If the card is too small for `voice`: AivisSpeech (https://aivis-project.com/, f
 ## 4. Connect the AI
 
 - Claude: `kaiwa test`. If Claude Code is missing, `kaiwa claude install`. If nobody is signed in, `kaiwa claude login`. Both open a window on the screen that the person finishes. Then `kaiwa test` again.
+- ChatGPT plan: ask the person to open the AI settings in the app, choose ChatGPT (your plan) and press Continue with ChatGPT. Then `kaiwa test`.
 - With a key: ask the person to run `kaiwa ai openrouter --model MODEL --small SMALLMODEL --key` in their own terminal, or to enter it in the app.
 - On this computer: `kaiwa ai ollama --model MODEL`. For Ollama set the environment variable `OLLAMA_CONTEXT_LENGTH` to `16384` first and restart it, or she forgets who she is.
 

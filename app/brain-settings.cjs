@@ -1,5 +1,5 @@
 'use strict';
-const S = require('./services.cjs'), B = require('./brain.cjs'), { ApiLine } = require('./api.cjs');
+const S = require('./services.cjs'), B = require('./brain.cjs'), { ApiLine } = require('./api.cjs'), Plan = require('./chatgpt.cjs');
 
 // A fresh challenge with no screen capture, personal context, or answer in the prompt.
 function stripes() {
@@ -24,6 +24,34 @@ const errors = {
   net: 'つながりませんでした。アドレスと、サーバーが動いているかを見てください。',
   fail: '返事が最後まで来ませんでした。'
 };
+const planErrors = {
+  signin: 'ChatGPT にサインインして、プランの利用を許可してください。',
+  planLimit: 'ChatGPT プランの上限に達しました。設定の「もう一度使う」を押すまで、何も送りません。',
+  ineligible: 'このアカウントでは ChatGPT プランを使えません。',
+  storage: '保存した ChatGPT のサインインを開けません。もう一度サインインしてください。'
+};
+async function view() {
+  const models = await Plan.models().catch(() => []);
+  const v = S.view(), { missing, ...plan } = Plan.view();
+  v.list.find(x => x.id === 'chatgpt').plan = { ...plan, models, paused: ['planLimit','ineligible'].includes(missing), problem: planErrors[missing] };
+  return v;
+}
+async function signedIn(q, send, changed) {
+  let text;
+  try {
+    if (await Plan.finish(new URL(q.url, 'http://x').searchParams)) {
+      const list = await Plan.models().catch(() => []), now = S.view().list.find(x => x.id === 'chatgpt');
+      const pick = id => !list.length || list.includes(id) ? id : list[0];
+      B.switchTo(S.candidate({ id: 'chatgpt', model: pick(now.model), small: pick(now.small || now.model) }));
+      changed();
+      text = 'ChatGPT プランにつながりました。会話、翻訳、記憶にプランの利用枠を使います。/ You’re using your ChatGPT plan. Conversations, translations and memory use your plan allowance or credits.<p><a href="https://chatgpt.com/settings/usage" style="color:inherit">利用状況 / Manage usage</a>';
+    } else text = 'サインインしましたが、プランの利用が許可されていません。Kaiwa の設定からもう一度試してください。/ Signed in, but plan usage is not allowed yet. Try again from the Kaiwa settings.';
+  } catch (e) {
+    text = e.reason === 'declined' ? 'サインインをやめました。何も変わっていません。/ Sign-in cancelled. Nothing has changed.'
+      : 'サインインできませんでした。Kaiwa の設定からもう一度試してください。/ Sign-in did not finish. Try again from the Kaiwa settings.';
+  }
+  send(200, `<!doctype html><meta name="viewport" content="width=device-width"><title>Kaiwa</title><body style="background:#1e1e2e;color:#e9ebf8;font:18px/1.6 system-ui;margin:15vh auto;max-width:30em;padding:2em"><p>${text}<p>このタブは閉じてください。/ You can close this tab.`, 'text/html; charset=utf-8');
+}
 async function probe(s, role) {
   const start = Date.now(), sys = 'Answer each request briefly in English.';
   const line = s.id === 'claude' ? new B.ClaudeLine(sys, role) : new ApiLine(sys, role, s);
@@ -32,7 +60,7 @@ async function probe(s, role) {
     const r = await line.send([{ type: 'text', text: 'Reply with just the word Hello.' }], t => {
       if (t.trim()) first ??= Date.now() - start;
     });
-    if (!r.ok || !r.text?.trim()) return errors[r.why] || errors.fail;
+    if (!r.ok || !r.text?.trim()) return errors[r.why] || planErrors[r.why] || errors.fail;
     const speed = first == null ? '' : '最初の言葉まで ' + (first / 1000).toFixed(1) + ' 秒。';
     const { answer, image } = stripes();
     const pic = await line.send([image, { type: 'text', text: 'Name the three stripe colors from left to right. Use only three English color words.' }], null, { test: true }); /* made-up stripes, nothing of his */
@@ -42,7 +70,7 @@ async function probe(s, role) {
 }
 async function handle(q, send, changed) {
   const reply = o => send(200, JSON.stringify(o));
-  if (q.method === 'GET') return reply(S.view());
+  if (q.method === 'GET') return reply(await view());
   if (q.method !== 'POST' || !q.headers.origin || q.headers['content-type'] !== 'application/json') return send(403, '{}');
   try {
     let bytes = 0, chunks = [];
@@ -50,7 +78,15 @@ async function handle(q, send, changed) {
       if ((bytes += c.length) > 16384) return send(413, '{}');
       chunks.push(c);
     }
-    const v = JSON.parse(Buffer.concat(chunks)), s = S.candidate(v);
+    const v = JSON.parse(Buffer.concat(chunks));
+    if (v.action === 'signin') return reply({ url: Plan.begin(`http://127.0.0.1:${q.socket.localPort}/auth/callback`), message: 'ブラウザで続けてください。' });
+    if (v.action === 'retry') { Plan.retry(); return reply({ view: await view(), message: 'また話せます。' }); }
+    if (v.action === 'signout') {
+      const revoked = await Plan.signOut();
+      if (S.of().id === 'chatgpt') { B.switchTo(S.of()); changed(); }
+      return reply({ view: await view(), message: revoked ? 'サインアウトしました。' : 'このパソコンではサインアウトしました。ChatGPT の設定でも Kaiwa を外してください。' });
+    }
+    const s = S.candidate(v);
     if (s.error) return reply({ message: s.error });
     if (v.action === 'test') {
       if (s.id === 'claude' && !B.locateClaude()) return reply({ message: 'Claude Code が見つかりません。入れてサインインするか、ほかのAIを選んでください。' });
@@ -61,7 +97,7 @@ async function handle(q, send, changed) {
     if (v.action !== 'save') return send(400, '{}');
     B.switchTo(s);
     changed();
-    reply({ view: S.view(), message: S.name() + ' に変えました。' });
+    reply({ view: await view(), message: S.name() + ' に変えました。' });
   } catch { reply({ message: 'うまくいきませんでした。設定を見てください。' }); }
 }
-module.exports = { handle, errors };
+module.exports = { handle, signedIn, errors, planErrors };

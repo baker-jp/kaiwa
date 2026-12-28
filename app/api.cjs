@@ -1,5 +1,5 @@
 'use strict';
-const { tokens } = require('./mind.cjs'), { daily } = require('./budget.cjs'), Sight = require('./sight.cjs');
+const { tokens } = require('./mind.cjs'), { daily } = require('./budget.cjs'), Sight = require('./sight.cjs'), Plan = require('./chatgpt.cjs');
 const why = status => [401,403].includes(status) ? 'auth' : [402,429].includes(status) ? 'limit'
   : [400,404,422].includes(status) ? 'model' : status ? 'fail' : 'net';
 const clean = t => t.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').replace(/<t?h?i?n?k?$/, '').trimStart();
@@ -12,6 +12,12 @@ function payload(s, model, sys, past, search) {
     return { model, stream: true, max_tokens: 4096, messages,
       system: [{ type: 'text', text: sys, cache_control: cache }],
       ...(search && { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 2 }] }) };
+  }
+  if (s.id === 'chatgpt') {
+    const part = (role, c) => c.text != null ? { type: role === 'user' ? 'input_text' : 'output_text', text: c.text }
+      : { type: 'input_image', image_url: 'data:' + c.source.media_type + ';base64,' + c.source.data };
+    return { model, instructions: sys, stream: true, store: false, ...(search && { tools: [{ type: 'web_search' }] }),
+      input: past.map(({ role, content }) => ({ role, content: content.map(c => part(role, c)) })) };
   }
   // Keep the prefix stable for automatic caches. Only Claude on OpenRouter needs explicit hints here.
   const messages = [{ role: 'system', content: sys }, ...past.map(({ role, content }) => ({
@@ -30,11 +36,11 @@ function payload(s, model, sys, past, search) {
 }
 function failure(status = 500) { return Object.assign(Error('Service failed'), { status }); }
 async function stream(s, body, signal, hear) {
-  const anthropic = s.id === 'anthropic';
+  const anthropic = s.id === 'anthropic', plan = s.id === 'chatgpt';
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
   if (anthropic) Object.assign(headers, { 'x-api-key': s.key, 'anthropic-version': '2023-06-01' });
   else if (s.key) headers.authorization = 'Bearer ' + s.key;
-  const r = await fetch(s.url + (anthropic ? '/messages' : '/chat/completions'), {
+  const r = plan ? await Plan.request('/responses', { method: 'POST', signal, body: JSON.stringify(body) }) : await fetch(s.url + (anthropic ? '/messages' : '/chat/completions'), {
     method: 'POST', headers, signal, redirect: 'error', body: JSON.stringify(body)
   });
   // Never log or forward a service error body. It can contain the credential.
@@ -52,6 +58,15 @@ async function stream(s, body, signal, hear) {
       if (data === '[DONE]') return usage;
       let m;
       try { m = JSON.parse(data); } catch { throw failure(); }
+      if (plan) {
+        if (m.type === 'response.output_text.delta') hear(m.delta);
+        else if (['error', 'response.failed', 'response.incomplete'].includes(m.type)) throw Plan.failure(m.response?.error || m.error || m);
+        else if (m.type === 'response.completed') {
+          const u = m.response.usage || {};
+          return { all: u.input_tokens, out: u.output_tokens, again: u.input_tokens_details?.cached_tokens };
+        }
+        continue;
+      }
       if (m.error || m.type === 'error') throw failure(Number(m.error?.code) || 500);
       if (anthropic) {
         if (m.type === 'message_stop') return usage;
@@ -96,7 +111,7 @@ class ApiLine {
     this.wait = new Promise(r => { done = r; });
     await before;
     const s = this.#service;
-    if (this.dead || who.dead || s.error || (this.search && !['anthropic','openrouter'].includes(s.id))) {
+    if (this.dead || who.dead || s.error || (this.search && !['chatgpt','anthropic','openrouter'].includes(s.id))) {
       done();
       return { ok: false, why: who.dead ? 'cut' : 'fail' };
     }
@@ -134,7 +149,7 @@ class ApiLine {
       return { ok: true, text, out, total: all + out, ms: Date.now() - at };
     } catch (e) {
       if (!j.cut) this.dead = true;
-      return { ok: false, why: j.cut ? 'cut' : why(e.status), text: clean(j.text) };
+      return { ok: false, why: j.cut ? 'cut' : e.reason || why(e.status), text: clean(j.text) };
     } finally {
       clearTimeout(late);
       const text = clean(j.text);
