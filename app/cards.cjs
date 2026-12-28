@@ -16,6 +16,7 @@ const G = [ // grade, sure words, soft words
 const OTHER = [
   ['flip', /^(?:答え|こたえ|答え見せて|答えを見せて|答えは|答えは何|見せて|みせて|めくって|めくる|裏|裏返して|裏見せて|ひっくり返して|開けて|オープン|showanswer|showme|showmetheanswer|showtheanswer|showit|show|flip|flipit|answer|reveal)$/],
   ['undo', /^(?:戻して|もどして|戻る|ひとつ戻して|一つ戻して|一個戻して|一枚戻して|前のカードに戻して|前のカード|今のなし|今のはなし|いまのなし|取り消して|取り消し|とりけし|間違えて押した|押し間違えた|やり直し|アンドゥ|アンドゥー|undo|undothat|undoit|goback|takethatback|back)$/],
+  ['audio', /^(?:(?:この|今の)?(?:カード|アンキ)?(?:の)?(?:音声|音|発音|声)?(?:の)?(?:を)?(?:再生|プレイ|リプレイ|音声|音|スピーカー)(?:の)?(?:ボタン|マーク|アイコン)(?:を)?(?:もう一回|もう一度)?(?:押して|おして|クリックして|タップして)(?:くれる|くれない|ください|ほしい)?|(?:この|今の)?(?:カード|アンキ)(?:の)?(?:音声|音|発音|声)?(?:を)?(?:もう一回|もう一度)?(?:聞かせて|きかせて|再生して|流して|鳴らして)|(?:もう一回|もう一度)?(?:音声|音|発音|声)(?:を)?(?:もう一回|もう一度)?(?:聞かせて|きかせて|再生して|流して|鳴らして)|(?:音声|音|発音)(?:を)?(?:もう一回|もう一度)|(?:もう一回|もう一度)(?:音声|音|発音|流して|鳴らして|きかせて)|(?:press|click|hit|push)(?:the)?(?:play|replay|audio)(?:button)?|replay(?:it|that|the(?:card|audio|sound))|playthe(?:card|sound)(?:again)?|playit)$/],
   ['audio', /^(?:もう一回聞かせて|もう一度聞かせて|聞かせて|もう一回再生|もう一度再生|再生して|音声|音|音声流して|音声再生して|発音聞かせて|発音|リプレイ|replay|playitagain|playthat(?:again)?|playagain|playaudio|playtheaudio|audio|sayitagain|onemoretime)$/],
   ['skip', /^(?:(?:この|今の)?カード(?:を)?(?:保留|停止|止めて|外して|休ませて)(?:に)?|保留(?:に)?|サスペンド|suspend|suspendthis|suspendit|suspendthiscard|suspendthecard)$/],
   ['stop', /^(?:アンキ(?:を)?(?:終わり|終わって|おわり|やめて|やめる|終了|閉じて|ストップ)|アンキ(?:は)?(?:もう)?(?:終わり|おしまい)|復習(?:は)?(?:終わり|おしまい|終了)|stopanki|finishanki|imdonewithanki|donewithanki)$/],

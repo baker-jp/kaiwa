@@ -47,7 +47,7 @@
 <a id="start"></a>
 ## はじめ方
 
-1. [リリース一覧](https://github.com/baker-jp/kaiwa/releases)の「Assets」から `Kaiwa-Setup-0.10.3-alpha.exe` をダウンロードします。
+1. [リリース一覧](https://github.com/baker-jp/kaiwa/releases)の「Assets」から `Kaiwa-Setup-0.10.4-alpha.exe` をダウンロードします。
 2. インストーラーを開きます。署名がないため、Windows の警告が出ることがあります。入手元を確認したうえで「詳細情報」→「実行」を選んでください。
 3. 初回起動時に言語を選び、案内に沿って必要なデータをダウンロードし、AI・マイク・声・キャラクターを設定します。
 
