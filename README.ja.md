@@ -47,7 +47,7 @@
 <a id="start"></a>
 ## はじめ方
 
-1. [リリース一覧](https://github.com/baker-jp/kaiwa/releases)の「Assets」から `Kaiwa-Setup-0.10.4-alpha.exe` をダウンロードします。
+1. [リリース一覧](https://github.com/baker-jp/kaiwa/releases)の「Assets」から `Kaiwa-Setup-0.10.5-alpha.exe` をダウンロードします。
 2. インストーラーを開きます。署名がないため、Windows の警告が出ることがあります。入手元を確認したうえで「詳細情報」→「実行」を選んでください。
 3. 初回起動時に言語を選び、案内に沿って必要なデータをダウンロードし、AI・マイク・声・キャラクターを設定します。
 
@@ -130,7 +130,7 @@ Kaiwa は無料でお使いいただけます。ただ、開発に使ってい�
 
 ### サポート
 
-不具合は [Issues](https://github.com/baker-jp/kaiwa/issues) に、発生時の操作と PC の構成を添えてお知らせください。キーや会話の内容は伏せてください。
+不具合は [Issues](https://github.com/baker-jp/kaiwa/issues) に、発生時の操作と PC の構成を添えてお知らせください。キーや会話の内容は伏せてください。AIにつながらない時は、理由が `%LOCALAPPDATA%\Kaiwa\log.txt`（`npm start` ならターミナル）に出ます。
 
 Kaiwa のコードは [MIT ライセンス](LICENSE.txt)です。Riko（rayenfeng）と Project AIRI から着想を得ました。[クレジットと利用条件](NOTICE.md)
 

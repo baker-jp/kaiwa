@@ -33,7 +33,7 @@ module.exports = function brainPanel(el) {
     key = el('input', { type: 'password', autocomplete: 'off', spellcheck: false });
     clear = el('input', { type: 'checkbox' });
     if (s.id === 'custom') {
-      fields.append(label('アドレス', url), note('https か localhost だけ。後ろに /chat/completions がつきます。'));
+      fields.append(label('アドレス', url), note('家の中（LAN）のサーバーは http でも大丈夫。例：http://192.168.1.5:8080/v1。後ろに /chat/completions がつきます。'));
       url.oninput = () => { key.value = ''; hint(); };
     } else if (!plan) fields.append(note(s.url));
     function hint() {

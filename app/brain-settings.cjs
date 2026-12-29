@@ -54,13 +54,13 @@ async function signedIn(q, send, changed) {
 }
 async function probe(s, role) {
   const start = Date.now(), sys = 'Answer each request briefly in English.';
-  const line = s.id === 'claude' ? new B.ClaudeLine(sys, role) : new ApiLine(sys, role, s);
+  const line = s.id === 'claude' ? new B.ClaudeLine(sys, role) : new ApiLine(sys, role, { ...s, loud: ['custom','ollama','studio'].includes(s.id) });
   let first;
   try {
     const r = await line.send([{ type: 'text', text: 'Reply with just the word Hello.' }], t => {
       if (t.trim()) first ??= Date.now() - start;
     });
-    if (!r.ok || !r.text?.trim()) return errors[r.why] || planErrors[r.why] || errors.fail;
+    if (!r.ok || !r.text?.trim()) return (errors[r.why] || planErrors[r.why] || errors.fail) + (r.code && errors[r.why] ? '［' + r.code + '］' : '');
     const speed = first == null ? '' : '最初の言葉まで ' + (first / 1000).toFixed(1) + ' 秒。';
     const { answer, image } = stripes();
     const pic = await line.send([image, { type: 'text', text: 'Name the three stripe colors from left to right. Use only three English color words.' }], null, { test: true }); /* made-up stripes, nothing of his */

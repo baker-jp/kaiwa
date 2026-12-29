@@ -1,6 +1,6 @@
 'use strict';
 // Private to this process. Never include credentials in cfg, status, or a child environment.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), ip = require('ipaddr.js');
 const file = path.join(process.env.KAIWA_DATA || require('./place.cjs')('data'), 'brain-service.json');
 const list = {
   claude: { name: 'Claude Code（今のプラン）' },
@@ -16,10 +16,18 @@ const list = {
   custom: { name: 'ほかのサーバー（OpenAI 形式）', optional: true }
 };
 const clean = x => typeof x === 'string' ? x.trim() : '';
+// Plain http stays inside the home: this computer, the local network, or a private network such as Tailscale.
+function near(host) {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (ip.isValid(h)) return ['loopback','private','linkLocal','carrierGradeNat','uniqueLocal'].includes(ip.process(h).range());
+  return !h.includes('.') || /\.(?:localhost|local|lan|home|internal|localdomain|home\.arpa|ts\.net)$/.test(h);
+}
 function address(raw) {
-  const u = new URL(clean(raw));
+  let text = clean(raw).replace(/\/chat\/completions\/*$/, '');
+  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(text)) text = (near(new URL('http://' + text).hostname) ? 'http://' : 'https://') + text;
+  const u = new URL(text);
   if (u.username || u.password || /[?#]/.test(u.href) ||
-      !(u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(u.hostname)))) throw Error();
+      !(u.protocol === 'https:' || (u.protocol === 'http:' && near(u.hostname)))) throw Error();
   return u.href.replace(/\/+$/, '');
 }
 function candidate(v) {
@@ -27,7 +35,7 @@ function candidate(v) {
   if (typeof id !== 'string' || !Object.hasOwn(list, id)) return { error: '使うAIを選んでください。' };
   if (id === 'claude') return { id };
   let url = list[id].url;
-  try { url ||= address(v.url); } catch { return { error: 'アドレスは https か localhost だけです。' }; }
+  try { url ||= address(v.url); } catch { return { error: 'このアドレスは使えません。インターネットのサーバーは https、家の中（LAN）のサーバーは http でも大丈夫です。例：http://192.168.1.5:8080/v1' }; }
   const model = clean(v.model), small = clean(v.small) || model;
   if (!model || [model, small].some(x => x.length > 300 || /opus/i.test(x))) return { error: '話すモデルの ID を入れてください（Opus は使えません）。' };
   const prior = saved[id];

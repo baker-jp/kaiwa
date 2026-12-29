@@ -34,6 +34,8 @@ function payload(s, model, sys, past, search) {
   return { model, messages, stream: true, ...(search && { plugins: [{ id: 'web' }] }),
     ...(['openai','openrouter','deepseek','groq'].includes(s.id) && { stream_options: { include_usage: true } }) };
 }
+// What went wrong, in a few letters: the HTTP status, or the network's own code such as ECONNREFUSED.
+const detail = e => e.status ? 'HTTP ' + e.status : e.name === 'AbortError' ? 'TIMEOUT' : e.cause?.code || e.code || e.cause?.message || e.name;
 function failure(status = 500) { return Object.assign(Error('Service failed'), { status }); }
 async function stream(s, body, signal, hear) {
   const anthropic = s.id === 'anthropic', plan = s.id === 'chatgpt';
@@ -44,7 +46,14 @@ async function stream(s, body, signal, hear) {
     method: 'POST', headers, signal, redirect: 'error', body: JSON.stringify(body)
   });
   // Never log or forward a service error body. It can contain the credential.
-  if (!r.ok) { await r.body?.cancel(); throw failure(r.status); }
+  // Only the connection test of a server of one's own (s.loud) writes its words down, without the key.
+  if (!r.ok) {
+    if (s.loud) {
+      const said = (await r.text().catch(() => '')).slice(0, 2000);
+      console.error('[AI] the server said:', (s.key ? said.replaceAll(s.key, '***') : said).slice(0, 300));
+    } else await r.body?.cancel();
+    throw failure(r.status);
+  }
   let buf = '', finished = false;
   const decoder = new TextDecoder(), usage = {};
   for await (const chunk of r.body) {
@@ -148,8 +157,11 @@ class ApiLine {
       }
       return { ok: true, text, out, total: all + out, ms: Date.now() - at };
     } catch (e) {
-      if (!j.cut) this.dead = true;
-      return { ok: false, why: j.cut ? 'cut' : e.reason || why(e.status), text: clean(j.text) };
+      if (j.cut) return { ok: false, why: 'cut', text: clean(j.text) };
+      this.dead = true;
+      const code = detail(e);
+      if (!e.reason) console.error(new Date().toISOString(), '[AI]', s.id, s.url, light ? s.small : s.model, code);
+      return { ok: false, why: e.reason || why(e.status), code, text: clean(j.text) };
     } finally {
       clearTimeout(late);
       const text = clean(j.text);

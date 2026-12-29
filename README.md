@@ -51,7 +51,7 @@ Talk into your mic and she answers out loud in Japanese. She remembers what you 
 <a id="start"></a>
 ## Start in three steps
 
-1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.4-alpha.exe` under **Assets**.
+1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.5-alpha.exe` under **Assets**.
 2. Run the installer. It’s unsigned, so Windows may warn you. If you’ve verified the source, choose **More info → Run anyway**.
 3. Open Kaiwa. Choose your language and downloads, then set up your AI, microphone, voice and character.
 
@@ -134,7 +134,7 @@ Buy me a coffee and I’ll turn it into more Claude usage, so I can swarm this t
 
 ### Help
 
-[Report a problem](https://github.com/baker-jp/kaiwa/issues) with your PC specs and steps to reproduce it. Leave out keys and private conversations.
+[Report a problem](https://github.com/baker-jp/kaiwa/issues) with your PC specs and steps to reproduce it. Leave out keys and private conversations. If your AI won’t connect, the reason is in `%LOCALAPPDATA%\Kaiwa\log.txt` (or in the terminal with `npm start`).
 
 Kaiwa’s code is [MIT licensed](LICENSE.txt). Inspired by Riko (rayenfeng) and Project AIRI. [Credits and licences](NOTICE.md)
 
