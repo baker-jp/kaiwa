@@ -1,6 +1,6 @@
 'use strict';
 // Her ears. The local model does nearly all the work; Groq is asked only when the local one sounds unsure (usually English in the sentence).
-const path = require('path'); process.env.PATH += path.delimiter + path.join(__dirname, 'node_modules/sherpa-onnx-win-x64'); // its DLLs live there
+const Dev = require('./dev-monitor.cjs'); const path = require('path'); process.env.PATH += path.delimiter + path.join(__dirname, 'node_modules/sherpa-onnx-win-x64'); // its DLLs live there
 const S = require('sherpa-onnx-node'), place = require('./place.cjs'), M = place('models'), VAD = place.first('models/vad/silero_vad.onnx'), RATE = 16000;
 const KEY = () => (process.env.KAIWA_NOCLOUD || place.installed ? '' : process.env.GROQ_API_KEY); // KAIWA_NOCLOUD=1: his sound never leaves the PC (tests with his own recordings). The installed program never sends sound either, whatever keys this PC knows
 /* Every Japanese listener she could use. Which one leads and which one checks can be swapped for tests: KAIWA_EAR1, KAIWA_EAR2. */
@@ -13,21 +13,21 @@ const PREP = process.env.KAIWA_PREP == null ? 0 : +process.env.KAIWA_PREP, PAD =
 function dress(x) { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); const g = m > 1e-4 ? Math.min(20, 0.7 / m) : 1, y = new Float32Array(x.length + 2 * PAD), f = 160; for (let i = 0; i < x.length; i++) y[i + PAD] = x[i] * g * Math.min(1, i / f, (x.length - 1 - i) / f); return y; }
 async function local(samples) {
   if (!ready()) return { text: '', sure: 0, tokens: [], times: [], probs: [] }; const pad = PREP || ONE.loud, s = rec.createStream(); s.acceptWaveform({ samples: pad ? dress(samples) : samples, sampleRate: RATE }); await rec.decodeAsync(s); const o = rec.getResult(s), p = o.ys_log_probs || [], times = (o.timestamps || []).map((t) => (pad ? Math.max(0, t - PAD / RATE) : t));
-  return { text: tidy(o.text), sure: p.length ? p.reduce((a, b) => a + b, 0) / p.length : 0, tokens: o.tokens || [], times, probs: p };
+  Dev.event('hearing',ONE===KINDS.reazon?'Reazon':'Kanaria',{score:p.length?p.reduce((a,b)=>a+b,0)/p.length:undefined},()=>({reading:o.text})); return { text: tidy(o.text), sure: p.length ? p.reduce((a, b) => a + b, 0) / p.length : 0, tokens: o.tokens || [], times, probs: p };
 }
 /* English has its own small model. It is loaded the first time it is needed. */
 let en = null, enP = null; const EN = M + '/english', hasEn = () => require('fs').existsSync(EN + '/encoder.int8.onnx');
 const loadEn = () => enP ||= S.OfflineRecognizer.createAsync({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: EN + '/encoder.int8.onnx', decoder: EN + '/decoder.int8.onnx', joiner: EN + '/joiner.int8.onnx' }, tokens: EN + '/tokens.txt', numThreads: 3, provider: 'cpu', modelType: 'nemo_transducer' }, decodingMethod: 'greedy_search' });
 async function english(samples) {
   if (!hasEn()) return null; en ||= await loadEn();
-  const s = en.createStream(); s.acceptWaveform({ samples, sampleRate: RATE }); await en.decodeAsync(s); const o = en.getResult(s), p = o.ys_log_probs || []; return { text: o.text.trim(), sure: p.length ? p.reduce((a, b) => a + b, 0) / p.length : null };
+  const s = en.createStream(); s.acceptWaveform({ samples, sampleRate: RATE }); await en.decodeAsync(s); const o = en.getResult(s), p = o.ys_log_probs || []; Dev.event('hearing','English recognizer',{},()=>({reading:o.text})); return { text: o.text.trim(), sure: p.length ? p.reduce((a, b) => a + b, 0) / p.length : null };
 }
 /* A second Japanese listener. When the first is not sure, both versions go to Claude, who knows what the talk is about. */
 let two = null, twoP = null; const hasTwo = () => require('fs').existsSync(TWO.dir + '/' + (TWO.enc || 'encoder.onnx'));
 const wake = () => (hasTwo() ? twoP ||= S.OfflineRecognizer.createAsync(setup(TWO, +process.env.KAIWA_T2 || 4)).then((r) => (two = r)).catch(() => null) : Promise.resolve(null));
 /* A call begins: what would otherwise load in the middle of his first sentence that needs it (the English ear takes over a second) is loaded now. */
 const warm = () => { if (hasEn()) loadEn().catch(() => {}); if (!D.up()) wake(); };
-async function second(samples) { if (!two && !await wake()) return ''; const s = two.createStream(); s.acceptWaveform({ samples: PREP || TWO.loud ? dress(samples) : samples, sampleRate: RATE }); await two.decodeAsync(s); return tidy(two.getResult(s).text || ''); }
+async function second(samples) { if (!two && !await wake()) return ''; const s = two.createStream(); s.acceptWaveform({ samples: PREP || TWO.loud ? dress(samples) : samples, sampleRate: RATE }); await two.decodeAsync(s); const out=tidy(two.getResult(s).text || ''); Dev.event('hearing',TWO===KINDS.reazon?'Reazon':'Kanaria',{},()=>({reading:out})); return out; }
 const tidy = (t) => t.replace(/[・…]{2,}|…|\.{3,}/g, '、').replace(/\s+/g, ' ').replace(/([ぁ-んァ-ヶ一-龯、。]) (?=[ぁ-んァ-ヶ一-龯])/g, '$1').trim();
 /* Beeps, clicks and squeaks are turned into ぴっ or あ, and the cloud model invents whole phrases for them, even in Icelandic. None of that is him talking. */
 const SQUEAK = /^(?:[ぴピぷプぽポぶブびビぼボ][ぁぃぅぇぉゃゅょァィゥェォャュョっッーｰ~〜]*|[っッー])+$/, letters = (t) => String(t).replace(/[\s、。，．,.!?！？「」…・~〜]/g, ''), foreign = (t) => /[^\x00-\x7F\u3000-\u30ff\u3400-\u9fff\uff00-\uffef々〆‘’“”–—…・·°×éèêáàâíóôúüöäñç]/i.test(t);
@@ -107,7 +107,7 @@ const same = (a, b) => R_(a) === R_(b), R_ = (t) => t.normalize('NFKC').replace(
 async function hear(samples, ahead, o = {}) { // both listeners start together; the second is only waited for when it can matter
   if (ahead?.first) { if (ahead.hold) ahead.hold.keep = true; /* from here on this early reading is the real one */ const e = await ahead.full.catch(() => null); if (e && !e.more) return e; ahead = ahead.first; } // everything was already done in the first moment of silence
   const profile = o.profile || tuning, T0 = performance.now();
-  const deep = !o.sample && !o.one && D.up() ? D.hear(samples, { soon: !!o.early, hold: o.hold }) : null; if (deep) { const r = await hear_(samples, ahead, { ...o, deep: true }), t = await deep; if (t != null || D.up()) { const m = D.merge(r, t, speech); m.ms = Math.round(performance.now() - T0); return m; } }
+  const deep = !o.sample && !o.one && D.up() ? D.hear(samples, { soon: !!o.early, hold: o.hold }) : null; if (deep) { const r = await hear_(samples, ahead, { ...o, deep: true }), t = await deep; if (t != null || D.up()) { Dev.event('hearing','GPU recognizer',{},()=>({reading:t})); const m = D.merge(r, t, speech); m.ms = Math.round(performance.now() - T0); return m; } }
   const long = !o.one && samples.length > RATE * 0.9 && (o.sample ? !!o.sample.second : hasTwo()), b = long && !o.sample ? second(samples).catch(() => '') : null, t0 = performance.now(), r = await hear_(samples, ahead, o); if (o.more) r.more = true; if (!long || !r.text || (r.sure > profile.review && r.via === 'pc')) return r;
   const alt = o.sample ? o.sample.second : await Promise.race([b, new Promise((f) => setTimeout(f, 260, ''))]);
   if (alt && !same(alt, r.text) && alt.length > r.text.length * 0.5) {

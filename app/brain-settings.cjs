@@ -1,4 +1,5 @@
 'use strict';
+const diagnostics = require('./diagnostics.cjs');
 const S = require('./services.cjs'), B = require('./brain.cjs'), { ApiLine } = require('./api.cjs'), Plan = require('./chatgpt.cjs');
 
 // A fresh challenge with no screen capture, personal context, or answer in the prompt.
@@ -44,9 +45,14 @@ async function signedIn(q, send, changed) {
       const pick = id => !list.length || list.includes(id) ? id : list[0];
       B.switchTo(S.candidate({ id: 'chatgpt', model: pick(now.model), small: pick(now.small || now.model) }));
       changed();
+      diagnostics.login('ready');
       text = 'ChatGPT プランにつながりました。会話、翻訳、記憶にプランの利用枠を使います。/ You’re using your ChatGPT plan. Conversations, translations and memory use your plan allowance or credits.<p><a href="https://chatgpt.com/settings/usage" style="color:inherit">利用状況 / Manage usage</a>';
-    } else text = 'サインインしましたが、プランの利用が許可されていません。Kaiwa の設定からもう一度試してください。/ Signed in, but plan usage is not allowed yet. Try again from the Kaiwa settings.';
+    } else {
+      diagnostics.login('consent');
+      text = 'サインインしましたが、プランの利用が許可されていません。Kaiwa の設定からもう一度試してください。/ Signed in, but plan usage is not allowed yet. Try again from the Kaiwa settings.';
+    }
   } catch (e) {
+    diagnostics.login(e.reason === 'declined' ? 'declined' : 'unknown', e.status);
     text = e.reason === 'declined' ? 'サインインをやめました。何も変わっていません。/ Sign-in cancelled. Nothing has changed.'
       : 'サインインできませんでした。Kaiwa の設定からもう一度試してください。/ Sign-in did not finish. Try again from the Kaiwa settings.';
   }
@@ -79,16 +85,26 @@ async function handle(q, send, changed) {
       chunks.push(c);
     }
     const v = JSON.parse(Buffer.concat(chunks));
-    if (v.action === 'signin') return reply({ url: Plan.begin(`http://127.0.0.1:${q.socket.localPort}/auth/callback`), message: 'ブラウザで続けてください。' });
+    if (v.action === 'diagnostics') return reply(diagnostics.snapshot(S.of().id, v.clear === true));
+    if (v.action === 'signin') {
+      let url;
+      try { url = Plan.begin(`http://127.0.0.1:${q.socket.localPort}/auth/callback`); }
+      catch { diagnostics.login('storage'); return reply({ message: planErrors.storage }); }
+      diagnostics.login('start');
+      return reply({ url, message: 'ブラウザで続けてください。' });
+    }
     if (v.action === 'retry') { Plan.retry(); return reply({ view: await view(), message: 'また話せます。' }); }
     if (v.action === 'signout') {
       const revoked = await Plan.signOut();
+      diagnostics.login('signout');
       if (S.of().id === 'chatgpt') { B.switchTo(S.of()); changed(); }
       return reply({ view: await view(), message: revoked ? 'サインアウトしました。' : 'このパソコンではサインアウトしました。ChatGPT の設定でも Kaiwa を外してください。' });
     }
-    const s = S.candidate(v);
+    const probeActive = v.action === 'devProbe';
+    if (probeActive && !require('./dev-monitor.cjs').active()) return send(403, '{}');
+    const s = probeActive ? S.of() : S.candidate(v);
     if (s.error) return reply({ message: s.error });
-    if (v.action === 'test') {
+    if (probeActive || v.action === 'test') {
       if (s.id === 'claude' && !B.locateClaude()) return reply({ message: 'Claude Code が見つかりません。入れてサインインするか、ほかのAIを選んでください。' });
       const main = await probe(s, 'sonnet');
       const light = s.id === 'claude' || s.model !== s.small ? await probe(s, 'haiku') : null;

@@ -51,7 +51,7 @@ Talk into your mic and she answers out loud in Japanese. She remembers what you 
 <a id="start"></a>
 ## Start in three steps
 
-1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.5-alpha.exe` under **Assets**.
+1. Open [Releases](https://github.com/baker-jp/kaiwa/releases) and download `Kaiwa-Setup-0.10.6-alpha.exe` under **Assets**.
 2. Run the installer. It’s unsigned, so Windows may warn you. If you’ve verified the source, choose **More info → Run anyway**.
 3. Open Kaiwa. Choose your language and downloads, then set up your AI, microphone, voice and character.
 
@@ -92,6 +92,12 @@ Speech recognition and voice synthesis run on your PC. Your chosen AI receives y
 Memories and API keys stay in `%LOCALAPPDATA%\Kaiwa`. **Keys are stored in plain text.**
 
 <a id="next"></a>
+## Developer Mode
+
+Developer Mode is off by default. In **Settings → AI & usage**, turn on **Enable Developer Mode** and choose **Open developer window** or press **Ctrl+Shift+D** with Kaiwa focused. You can follow a voice turn, inspect AI timing and errors, or try a sentence without executing its command.
+
+The window holds up to 300 events in memory and clears them when closed. Sensitive text starts hidden every time. Enabling it can reveal conversation and screen context in new events. **Copy safe report** excludes that text. The AI test asks before sending a sample and may use credits.
+
 ## Roadmap and help
 
 **Done**

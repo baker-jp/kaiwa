@@ -1,0 +1,24 @@
+'use strict';
+// Standalone assertions. No account, audio device, server or application data required.
+const assert = require('node:assert/strict');
+const diag = require('../app/diagnostics.cjs');
+const monitor = require('../app/dev-monitor.cjs');
+const rows = () => diag.snapshot('custom').rows;
+const absent = () => { throw Error('Unexpected access to sensitive text'); };
+diag.login('start');
+diag.request('custom',false)('ok',null,40,12);
+assert.deepEqual(rows(),[]);
+assert.equal(monitor.active(),false);
+monitor.event('brain','Request sent',{},absent);
+assert.equal(monitor.request('custom','example',false,[]),undefined);
+diag.enable(true);
+diag.login('not a stage',401);
+diag.request('custom',false)('fail','secret',25,4);
+assert.equal(rows().length,2);
+assert.equal(rows()[1].detail,'unknown HTTP 401');
+assert.equal(rows()[0].detail,'fail');
+for(let i=0;i<40;i++)diag.login('ready');
+assert.equal(rows().length,32);
+diag.enable(false);
+assert.deepEqual(rows(),[]);
+console.log('Default off, safe diagnostic fields, bounds and clearing passed');

@@ -1,4 +1,5 @@
 'use strict';
+const Dev = require('./dev-monitor.cjs');
 const { tokens } = require('./mind.cjs'), { daily } = require('./budget.cjs'), Sight = require('./sight.cjs'), Plan = require('./chatgpt.cjs');
 const why = status => [401,403].includes(status) ? 'auth' : [402,429].includes(status) ? 'limit'
   : [400,404,422].includes(status) ? 'model' : status ? 'fail' : 'net';
@@ -131,6 +132,8 @@ class ApiLine {
       return { ok: false, why: 'limit' };
     }
     const light = this.model === 'haiku' || level > 0;
+    const report = require('./diagnostics.cjs').request(s.id, light);
+    let inspected, cost;
     this.turns++;
     const at = Date.now(), stop = new AbortController(), j = this.job = who.job = { text: '', stop, cut: false };
     const late = setTimeout(() => stop.abort(), who.ms || 30000);
@@ -139,13 +142,17 @@ class ApiLine {
       if (last?.role === 'user') last.content = [...last.content, ...content];
       else this.past.push({ role: 'user', content });
       const body = payload(s, light ? s.small : s.model, this.sys, this.past, this.search);
+      inspected=Dev.request(s.id,light?s.small:s.model,light,content,this.sys,s.key,who.id,body);
       const u = await stream(s, body, stop.signal, t => {
         j.text += t;
         if (s.key && j.text.includes(s.key)) { j.text = ''; throw failure(); }
         if (!j.cut && clean(j.text)) on?.(clean(j.text));
       });
       const text = clean(j.text);
-      if (j.cut || !text) return { ok: false, why: j.cut ? 'cut' : 'fail', text };
+      if (j.cut || !text) {
+        inspected?.({why:j.cut?'cut':'empty'},j.start); report(j.cut ? 'cut' : 'empty', null, j.start);
+        return { ok: false, why: j.cut ? 'cut' : 'fail', text };
+      }
       const out = u.out ?? tokens(text), all = u.all ?? tokens(this.sys) +
         this.past.reduce((n,m) => n + m.content.reduce((k,c) => k + (c.text != null ? tokens(c.text) : 300), 0), 0);
       if (this.spent) {
@@ -153,13 +160,16 @@ class ApiLine {
         this.spent.again += u.again || 0;
         this.spent.fresh += all - (u.again || 0);
         this.spent.out += out;
-        this.note?.(this, [all - (u.again || 0) - (u.stored || 0), u.stored || 0, u.again || 0, out], s.id === 'anthropic' ? (light ? s.small : s.model) : '');
+        cost = this.note?.(this, [all - (u.again || 0) - (u.stored || 0), u.stored || 0, u.again || 0, out], s.id === 'anthropic' ? (light ? s.small : s.model) : '');
       }
+      inspected?.({ok:true,text,total:all+out},j.start,cost); report('ok', null, j.start, all + out);
       return { ok: true, text, out, total: all + out, ms: Date.now() - at };
     } catch (e) {
-      if (j.cut) return { ok: false, why: 'cut', text: clean(j.text) };
+      if (j.cut) { inspected?.({why:'cut'},j.start); report('cut', null, j.start); return { ok: false, why: 'cut', text: clean(j.text) }; }
       this.dead = true;
       const code = detail(e);
+      if(!e.status && !e.reason)Dev.error(e,'Transport error');
+      inspected?.({why:e.reason||why(e.status),code},j.start); report(e.reason || why(e.status), code, j.start);
       if (!e.reason) console.error(new Date().toISOString(), '[AI]', s.id, s.url, light ? s.small : s.model, code);
       return { ok: false, why: e.reason || why(e.status), code, text: clean(j.text) };
     } finally {

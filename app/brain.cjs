@@ -133,8 +133,8 @@ class ClaudeLine {
       const l = this.buf.slice(0, i); this.buf = this.buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch { continue; }
       if (m.type === 'rate_limit_event') { const w = (m.rate_limit_info || m).unifiedWindows || {}, pc = (x) => (Number.isFinite(x?.utilization) ? Math.round(x.utilization * 100) : null); daily.windows(w); const at = (x) => { const r = x?.resetsAt ?? x?.resets_at, n = Number(r) || Date.parse(r) / 1000 || 0; return n > 1e11 ? Math.round(n / 1000) : Math.round(n) || null; }; limits = { h5: pc(w.five_hour) ?? limits?.h5 ?? null, d7: pc(w.seven_day) ?? limits?.d7 ?? null, h5at: at(w.five_hour) ?? limits?.h5at ?? null, d7at: at(w.seven_day) ?? limits?.d7at ?? null }; tap.plan?.(limits); }
       const j = this.job; if (!j) continue;
-      if (m.type === 'stream_event' && m.event?.delta?.type === 'text_delta') { j.text += m.event.delta.text; if (!j.cut) j.on?.(j.text); }
-      else if (m.type === 'result') { this.job = null; const u = m.usage || {}, P = PRICE[this.model] || PRICE.haiku, n = [u.input_tokens || 0, u.cache_creation_input_tokens || 0, u.cache_read_input_tokens || 0, u.output_tokens || 0]; spent.n++; spent.fresh += n[0] + n[1]; spent.again += n[2]; spent.out += n[3]; const usd = n.reduce((s, x, i) => s + x * P[i], 0) / 1e6; spent.usd += usd; tap.on?.(this, n, usd); daily.charge(usd); j.end(j.cut ? { ok: false, why: 'cut', text: j.text } : m.is_error ? { ok: false, why: why(String(m.result || m.subtype)) } : { ok: true, text: j.text || m.result || '', out: u.output_tokens, total: n[0] + n[1] + n[2] + n[3], ms: Date.now() - j.at }); }
+      if (m.type === 'stream_event' && m.event?.delta?.type === 'text_delta') { j.firstMs ??= Date.now() - j.at; j.text += m.event.delta.text; if (!j.cut) j.on?.(j.text); }
+      else if (m.type === 'result') { this.job = null; const u = m.usage || {}, P = PRICE[this.model] || PRICE.haiku, n = [u.input_tokens || 0, u.cache_creation_input_tokens || 0, u.cache_read_input_tokens || 0, u.output_tokens || 0]; spent.n++; spent.fresh += n[0] + n[1]; spent.again += n[2]; spent.out += n[3]; const usd = n.reduce((s, x, i) => s + x * P[i], 0) / 1e6; spent.usd += usd; tap.on?.(this, n, usd); daily.charge(usd); j.cost=usd; j.end(j.cut ? { ok: false, why: 'cut', text: j.text } : m.is_error ? { ok: false, why: why(String(m.result || m.subtype)) } : { ok: true, text: j.text || m.result || '', out: u.output_tokens, total: n[0] + n[1] + n[2] + n[3], ms: Date.now() - j.at }); }
     }
   }
   async send(content, on, who = {}) { if (!who.test) content = Sight.clean(content); // a cancelled turn has to finish closing before the next one starts
@@ -148,7 +148,9 @@ class ClaudeLine {
       this.closeProcess();
       this.start(level);
     }
-    this.turns++; const r = await new Promise((end) => { const t = setTimeout(() => { if (this.job === j) { this.job = null; end({ ok: false, why: 'net' }); this.stop(); } }, who.ms || 30e3), j = { text: '', on, at: Date.now(), end: (x) => { clearTimeout(t); end(x); } }; this.job = who.job = j; this.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }, (k, v) => (typeof v === 'string' && v.toWellFormed ? v.toWellFormed() : v)) + '\n'); /* half an emoji is refused by the service, and stays in the talk for good */ }); done(); return r;
+    const inspected = require('./dev-monitor.cjs').request('claude',MODELS[this.model],this.model==='haiku',content,this.sys,null,who.id);
+    const report = require('./diagnostics.cjs').request('claude', this.model === 'haiku');
+    this.turns++; const r = await new Promise((end) => { const t = setTimeout(() => { if (this.job === j) { this.job = null; end({ ok: false, why: 'net' }); this.stop(); } }, who.ms || 30e3), j = { text: '', on, at: Date.now(), end: (x) => { clearTimeout(t); end(x); } }; this.job = who.job = j; this.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }, (k, v) => (typeof v === 'string' && v.toWellFormed ? v.toWellFormed() : v)) + '\n'); /* half an emoji is refused by the service, and stays in the talk for good */ }); inspected?.(r,who.job?.firstMs,who.job?.cost); report(r.ok ? 'ok' : r.why, null, who.job?.firstMs, r.total); done(); return r;
   }
   cancel() { const j = this.job; if (!j || j.cut) return; j.cut = true; this.p.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'c' + Date.now(), request: { subtype: 'interrupt' } }) + '\n'); }
   closeProcess() { const p = this.p; if (!p) return; this.p = null; try { p.stdin.end(); } catch { /* closed */ } setTimeout(() => { try { p.kill(); } catch { /* gone */ } }, 1000).unref?.(); }
@@ -162,7 +164,7 @@ function Line(sys, model, body, tools, how) {
     : new ApiLine(sys, model, s, tools === 'WebSearch', spent, (L, n, id) => {
       const P = PRICE[/haiku/i.test(id) ? 'haiku' : /sonnet/i.test(id) ? 'sonnet' : '']; // only Claude's prices are known here
       const usd = P ? (n[0] * P[0] + n[1] * P[0] * 1.25 + n[2] * P[2] + n[3] * P[3]) / 1e6 : 0;
-      spent.usd += usd; tap.on?.(L, n, usd); daily.charge(usd);
+      spent.usd += usd; tap.on?.(L, n, usd); daily.charge(usd); return P?usd:undefined;
     });
   const ref = new WeakRef(line);
   live.add(ref);
